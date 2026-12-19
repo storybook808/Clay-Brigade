@@ -30,8 +30,9 @@ def key(im):
     a = np.asarray(im.convert('RGB')).astype(np.float32)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     m = np.minimum(r, b) - g                      # how magenta a pixel is
-    alpha = np.clip((140 - m) / 80, 0, 1)         # m>=140 -> clear, m<=60 -> solid
-    spill = np.clip(m, 0, None) * (1 - alpha)     # pull magenta fringe out of edge pixels
+    alpha = np.clip((125 - m) / 75, 0, 1)         # m>=125 -> clear, m<=50 -> solid
+    # stronger despill on semi-transparent and border pixels to prevent purple halos
+    spill = np.clip(m - 12, 0, None) * np.clip(1.35 - alpha, 0.35, 1.0)
     r2 = np.clip(r - spill, 0, 255); b2 = np.clip(b - spill, 0, 255)
     out = np.dstack([r2, g, b2, alpha * 255]).astype(np.uint8)
     return Image.fromarray(out, 'RGBA')
@@ -57,7 +58,8 @@ def main(src):
             c, r = idx % cols, idx // cols
             cell = im.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch))
             if opt.get('tile'):
-                small = seamless(cell.convert('RGB').resize((gh, gh), Image.LANCZOS), name.endswith('edge')); q = 82
+                v_only = name.endswith(('edge', 'road', 'dirt'))  # keep vertical tire tracks & road edges crisp
+                small = seamless(cell.convert('RGB').resize((gh, gh), Image.LANCZOS), v_only); q = 82
             else:
                 bb = cell.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
                 cell = cell.crop(bb)
