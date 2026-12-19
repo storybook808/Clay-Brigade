@@ -2065,8 +2065,18 @@
       ctx.scale(hoverScale, hoverScale);
 
       if (sprOk('gunship_0')) {  // Gemini twin-rotor gunship, 3 damage stages, rotors baked in
-        spr(ctx, dmgKey('gunship', frac), 0, 6, 206);
-        ctx.globalAlpha = 0.5; ctx.save(); ctx.translate(-62, -40); rotorBlur(ctx, 48, false); ctx.restore(); ctx.save(); ctx.translate(62, -40); rotorBlur(ctx, 48, false); ctx.restore(); ctx.globalAlpha = 1;
+        const gk = dmgKey('gunship', frac);
+        if (sprOk(gk + '_body')) { // rotor-less body (tools/strip_rotors.py) + live spinning props on the wing pods
+          spr(ctx, gk + '_body', 0, 6, 206);
+          for (const [hx, hy, dir] of [[-65, -2.7, 1], [64.3, -2.6, -1]]) {
+            ctx.save(); ctx.translate(hx, hy); ctx.scale(dir, 1); rotorBlur(ctx, 44, true); ctx.restore();
+            ctx.fillStyle = '#b8403a'; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, 7); ctx.fill();
+            ctx.fillStyle = 'rgba(255,235,220,.45)'; ctx.beginPath(); ctx.arc(hx - 2, hy - 2, 2.6, 0, 7); ctx.fill();
+          }
+        } else {
+          spr(ctx, gk, 0, 6, 206);
+          ctx.globalAlpha = 0.5; ctx.save(); ctx.translate(-62, -40); rotorBlur(ctx, 48, false); ctx.restore(); ctx.save(); ctx.translate(62, -40); rotorBlur(ctx, 48, false); ctx.restore(); ctx.globalAlpha = 1;
+        }
         if (bs.muzzleT > 0) for (const px of [-44, 44]) { ctx.fillStyle = '#ffe875'; ctx.beginPath(); ctx.arc(px, 46, 8, 0, 7); ctx.fill(); }
         if (bs.hp < bs.max / 2 && Math.floor(E.t * 10) % 2) { ctx.fillStyle = '#ffdf59'; ctx.beginPath(); ctx.arc(0, 30, 6, 0, 7); ctx.fill(); }
         ctx.restore();
