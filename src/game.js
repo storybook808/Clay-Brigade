@@ -18,6 +18,20 @@
     armyAdd: { name: 'ARMY',      per: 6.5, step: 10,  cap: 150, fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 2 },
     armyMul: { name: 'ARMY',      per: 145, step: 1,   cap: 3,   mul: 1, fmt: v => '×' + v, good: v => v > 1, util: v => (v - 1) * Math.max(30, G.army) * 2 },
     breach:  { name: 'BREACH',    per: 99,  step: 0,   cap: 0,   fmt: () => '', good: () => false, util: () => -60 },
+    // Beta Mode: Roster / Composition & Fuel Surge Gates
+    recRifle:  { name: 'RIFLE SQD',  per: 15, step: 1, cap: 3, fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 52, betaRec: 'rifle' },
+    recRocket: { name: 'ROCKET SQD', per: 18, step: 1, cap: 2, fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 60, betaRec: 'rocket' },
+    recTank:   { name: 'CLAY TANK',  per: 24, step: 1, cap: 2, fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 78, betaRec: 'tank' },
+    recBike:   { name: 'RECON BIKE', per: 15, step: 1, cap: 3, fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 54, betaRec: 'bike' },
+    recJeep:   { name: 'SUPP JEEP',  per: 20, step: 1, cap: 2, fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 65, betaRec: 'jeep' },
+    recHeli:   { name: 'ATK HELI',   per: 25, step: 1, cap: 2, fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 80, betaRec: 'heli' },
+    fuelSurge: { name: 'FUEL SURGE', per: 16, step: 1, cap: 2, fmt: v => v > 0 ? 'MAX+' : 'LOW', good: v => v > 0, util: v => v > 0 ? 75 : -20, betaFuel: 1 },
+  };
+  const BETA_BRANCHES = {
+    flak:    { k: 'flak',    tier: 2, name: 'Suppressive Flak',  col: '#ffd23d', desc: 'Wide explosive clay shells · splash + heavy knockback' },
+    rail:    { k: 'rail',    tier: 2, name: 'Piercing Rail',     col: '#b07bff', desc: 'High-velocity penetrating bolts (+3 pierce, shreds armor)' },
+    mortar:  { k: 'mortar',  tier: 4, name: 'Siege Mortar Rig',  col: '#e88a38', desc: 'Colossal lobbed mortar shells (+25% dmg vs bosses & towers)' },
+    cluster: { k: 'cluster', tier: 4, name: 'Cluster Rockets',   col: '#ff6648', desc: 'Each volley releases homing micro-rockets that swarm foes' },
   };
   const START = () => ({ dmg: 12, rate: 4.5, shots: 1, pierce: 0 });
   const LV = [1, 1, 1.3, 1.7];
@@ -51,9 +65,23 @@
     { k: 'knock',    label: 'RELIC: Heavy Impact',    sub: 'Bullets knock clay enemies backward',   cost: 24, col: '#d47c48' },
   ];
 
-  const capD = () => GUNS[G.gun].capD, capR = () => GUNS[G.gun].capR, capS = () => VEH[G.veh].capS, capT = () => VEH[G.veh].capT;
-  const capOf = k => k === 'dmg' || k === 'mult' ? G.st.dmg >= capD() - .5 : k === 'rate' ? G.st.rate >= capR() - .01 : k === 'shots' ? G.st.shots >= capS() : k === 'ally' ? G.allies.length >= capT() : false;
+  const capD = () => GUNS[G.gun].capD, capR = () => GUNS[G.gun].capR, capS = () => VEH[G.veh].capS, capT = () => G.beta ? G.rosterCap : VEH[G.veh].capT;
+  const unitSlot = k => (G.beta && k === 'tank' && G.cmdr ? G.cmdr.tankSlot : (E.ARCHETYPES[k] ? E.ARCHETYPES[k].slot : 1));
+  const rosterUsed = () => G.beta ? G.allies.reduce((s, a) => s + unitSlot(a.kind), 0) : G.allies.length;
+  const capOf = k => k === 'dmg' || k === 'mult' ? G.st.dmg >= capD() - .5 : k === 'rate' ? G.st.rate >= capR() - .01 : k === 'shots' ? G.st.shots >= capS() : k === 'ally' ? (G.beta ? rosterUsed() >= G.rosterCap : G.allies.length >= capT()) : false;
   function clampStats() { const s = G.st; s.dmg = Math.min(capD(), s.dmg); s.rate = Math.min(capR(), s.rate); s.shots = Math.min(capS(), s.shots); }
+  function unitStats(kind) {
+    const A = E.ARCHETYPES[kind] || E.ARCHETYPES.rifle;
+    const arm = (E.meta.armory && E.meta.armory[kind]) || 0;
+    const cm = G.cmdr || E.cmdrObj();
+    const aff = (cm.aff && cm.aff[kind]) || 1;
+    // Squad units inherit 20% of in-run Lead Rig growth; Armory investments + Commander doctrine provide the main ceiling!
+    const inherit = Math.max(0, gunDmg() - 12) * 0.20;
+    const dmg = (A.dmg * (1 + 0.24 * arm) + inherit) * aff * (1 + (G.munitionsBoost || 0));
+    const gHp = (kind !== 'heli' && kind !== 'jet' && cm.groundHpMul) ? cm.groundHpMul : 1;
+    const hp = Math.round(A.hp * (1 + 0.20 * arm) * gHp);
+    return { A, arm, aff, dmg, hp, rate: A.rate * (1 + 0.06 * arm) };
+  }
   const chargeMul = () => 1 + 0.08 * (E.meta.up.strike || 0);  // Signal Flare upgrade
   const ARMY_DMG = 0.08;
   const MAX_ARMY = 999;
@@ -108,17 +136,25 @@
     stageIndex: () => G ? G.stage : 0,
     init() {
       H = E.H;
-      const m = E.meta, up = m.up || {}, df = E.diffObj();
+      const m = E.meta, up = m.up || {}, df = E.diffObj(), beta = !!m.beta;
       const diffIdx = Math.max(0, E.DIFFS.findIndex(x => x.k === df.k));
-      const startVeh = m.kit === 'general' ? 2 : m.kit === 'scout' ? 1 : 0;
-      const startHp = VEH[startVeh].hp + (m.kit === 'infantry' ? 15 : 0) + 12 * (up.hp || 0);
-      const startTypes = m.kit === 'general' ? { rifle: 2 } : m.kit === 'pyro' ? { rifle: 1, fire: 1 } : { rifle: 1 };
+      const cmdr = beta ? E.cmdrObj() : null;
+      const ratio = beta ? E.ratioObj() : null;
+      const startVeh = beta ? cmdr.startVeh : (m.kit === 'general' ? 2 : m.kit === 'scout' ? 1 : 0);
+      const rawHp = VEH[startVeh].hp + (!beta && m.kit === 'infantry' ? 15 : 0) + 12 * (up.hp || 0);
+      const startHp = beta ? Math.round(rawHp * (cmdr.hpMul || 1)) : rawHp;
+      const startTypes = beta ? { rifle: 1 } : (m.kit === 'general' ? { rifle: 2 } : m.kit === 'pyro' ? { rifle: 1, fire: 1 } : { rifle: 1 });
       const st = START();
       st.dmg = Math.round(st.dmg * (1 + 0.10 * (up.dmg || 0)));
       st.rate = +(st.rate * (1 + 0.05 * (up.rate || 0))).toFixed(2);
       G = {
         hero: { x: W / 2, y: 0, hp: startHp, max: startHp, inv: 0, fireCd: 0, flash: 0, tilt: 0, recoil: 0, turAng: -Math.PI / 2, turRec: 0, treadT: 0 },
-        st, df, diffIdx,
+        st, df, diffIdx, beta, cmdr, ratio,
+        rosterCap: beta ? (cmdr.slotCap + (up.ally || 0)) : 2,
+        branches: {}, branchMul: 1, munitionsBoost: 0, fuelBonus: 0,
+        jets: [], jetWing: beta && (cmdr.k === 'air' || (m.armory && m.armory.jet > 0)) ? 1 : 0,
+        jetCd: beta && cmdr.jetBaseCd ? cmdr.jetBaseCd * 0.65 : (beta && m.armory && m.armory.jet > 0 ? 11 : 0),
+        repairPulses: [], camZoom: 1, targetZoom: 1, armyMix: null,
         bullets: [], enemies: [], rows: [], crates: [], orbs: [], gems: [], clouds: [], arcs: [], heals: [], decals: [], props: [],
         airstrikes: [], salvos: [], supportHeli: null, battleship: null, cameo: null, homers: [],
         build: { types: startTypes, passives: {}, maxTypes: 3 },
@@ -134,11 +170,16 @@
         starsEarned: 0, winT: 0, winBoomT: 0, winStarShown: 0, winName: '', winBonus: 0,
         log: [],
       };
-      // Apply Toy Box starting recruits
-      const startAllies = up.ally || 0;
-      for (let i = 0; i < startAllies; i++) {
-        const T = TEAM[0];
-        G.allies.push({ x: W / 2 + (i ? 28 : -28), y: H * 0.8 + 18, inv: 0, hp: T.hp, max: T.hp, hitT: 0 });
+      if (beta) {
+        // Spawn Commander's asymmetric starting roster
+        for (const uk of cmdr.startSquad) addBetaUnit(uk, true);
+      } else {
+        // Classic Toy Box starting recruits
+        const startAllies = up.ally || 0;
+        for (let i = 0; i < startAllies; i++) {
+          const T = TEAM[0];
+          G.allies.push({ x: W / 2 + (i ? 28 : -28), y: H * 0.8 + 18, inv: 0, hp: T.hp, max: T.hp, hitT: 0 });
+        }
       }
       seedProps();
       if (/stress/.test(location.search) || E.test.stress) { G.stress = true; G.st = { dmg: 40, rate: 14, shots: 6, pierce: 2 }; }
@@ -174,15 +215,23 @@
       [[0, 0], [1, 2], [3, 3], [4, 4]].forEach(([gn, vh], i) => drawHero(ctx, x + xs[i], y + 26, 0.88, gn, vh, -Math.PI / 2, 0));
       for (const i of [0, 1, 2]) E.textOutline('→', x + xs[i] + 60, y + 26, 24, '#fff4cf', '#5a3d14');
     },
-    summary: () => (G.armyPeak ? 'Army ' + G.armyPeak + ' · ' : '') + 'Stage ' + (G.stage + 1) + ' · coins ' + G.coinsTotal + ' · kills ' + G.kills + ' · ' + GUNS[G.gun].name + ' · ' + VEH[G.veh].name,
-    summaryObj: () => ({ t: +E.t.toFixed(1), hp: Math.round(G.hero.hp), st: { dmg: +G.st.dmg.toFixed(1), rate: +G.st.rate.toFixed(2), shots: G.st.shots, pierce: G.st.pierce }, dps: Math.round(dps()), kills: G.kills, gates: G.gatesTaken, gateHits: G.gateHits, streak: G.streak, charge: Math.round(G.charge), boss: G.boss && Math.round(G.boss.hp), bossMax: G.boss && G.boss.max, bossSpecRes: G.boss && +G.boss.specRes.toFixed(2), enemies: G.enemies.length, bullets: G.bullets.length, marks: G.marks.length, stage: G.stage + 1, coins: G.coinsTotal, army: Math.round(G.army), armyPeak: G.armyPeak, rallied: G.rallied, won: G.won, gun: GUNS[G.gun].name, veh: VEH[G.veh].name, allies: G.allies.length, evos: G.evos, lvl: G.lvl, fusions: G.fusions, relics: Object.keys(G.relics), types: JSON.stringify(G.build.types), pas: JSON.stringify(G.build.passives), log: G.log.slice(-20) }),
+    summary: () => (G.beta && G.cmdr ? G.cmdr.name + ' · ' : '') + (G.armyPeak ? 'Army ' + G.armyPeak + ' · ' : '') + 'Stage ' + (G.stage + 1) + ' · coins ' + G.coinsTotal + (G.bossBounty ? ' (+' + G.bossBounty + ' boss bounty)' : '') + ' · kills ' + G.kills + ' · ' + GUNS[G.gun].name + ' · ' + VEH[G.veh].name,
+    summaryObj: () => ({ t: +E.t.toFixed(1), beta: !!G.beta, cmdr: G.cmdr && G.cmdr.k, hp: Math.round(G.hero.hp), st: { dmg: +G.st.dmg.toFixed(1), rate: +G.st.rate.toFixed(2), shots: G.st.shots, pierce: G.st.pierce }, dps: Math.round(dps()), kills: G.kills, gates: G.gatesTaken, gateHits: G.gateHits, streak: G.streak, charge: Math.round(G.charge), boss: G.boss && Math.round(G.boss.hp), bossMax: G.boss && G.boss.max, bossSpecRes: G.boss && +G.boss.specRes.toFixed(2), enemies: G.enemies.length, bullets: G.bullets.length, marks: G.marks.length, stage: G.stage + 1, coins: G.coinsTotal, army: Math.round(G.army), armyPeak: G.armyPeak, rallied: G.rallied, camZoom: +(G.camZoom || 1).toFixed(2), won: G.won, gun: GUNS[G.gun].name, veh: VEH[G.veh].name, allies: G.allies.length, rosterUsed: +rosterUsed().toFixed(1), rosterCap: G.rosterCap, branches: Object.keys(G.branches || {}), evos: G.evos, lvl: G.lvl, fusions: G.fusions, relics: Object.keys(G.relics), types: JSON.stringify(G.build.types), pas: JSON.stringify(G.build.passives), log: G.log.slice(-20) }),
   };
 
   const heroY = () => G && G.hero.y ? G.hero.y : H * 0.8;
   const yMin = () => H * 0.50, yMax = () => H - 72 - E.safeBot;
   const rateNow = () => Math.min(44, G.st.rate * GUNS[G.gun].rate * (1 + 0.2 * (G.build.passives.rate || 0)) * (G.overclock > 0 ? 1.35 : 1));
-  const gunDmg = () => G.st.dmg * (G.fx ? G.fx.gun : 1) * GUNS[G.gun].dmg;
-  const dps = () => gunDmg() * (1 + (G.fx ? G.fx.burn * 2 : 0)) * rateNow() * (G.st.shots + G.allies.length * TEAM[G.team].dmg * TEAM[G.team].shots + G.army * ARMY_DMG);
+  const gunDmg = () => G.st.dmg * (G.fx ? G.fx.gun : 1) * GUNS[G.gun].dmg * (G.branchMul || 1);
+  const dps = () => {
+    const heroDps = gunDmg() * (1 + (G.fx ? G.fx.burn * 2 : 0)) * rateNow() * G.st.shots;
+    if (G.beta) {
+      let sqDps = 0;
+      for (const a of G.allies) { const us = unitStats(a.kind); sqDps += us.dmg * us.rate * (a.kind === 'heli' ? 1.4 : 1); }
+      return heroDps + sqDps + gunDmg() * rateNow() * G.army * ARMY_DMG * 0.85;
+    }
+    return gunDmg() * (1 + (G.fx ? G.fx.burn * 2 : 0)) * rateNow() * (G.st.shots + G.allies.length * TEAM[G.team].dmg * TEAM[G.team].shots + G.army * ARMY_DMG);
+  };
   const statLine = () => 'DMG ' + Math.round(G.st.dmg) + ', ' + G.st.rate.toFixed(1) + '/s, ' + G.st.shots + ' shot' + (G.st.shots > 1 ? 's' : '') + (G.st.pierce ? ', pierce ' + G.st.pierce : '');
   const hpMul = t => (1 + t / 11 + Math.pow(t / 32, 2) + Math.pow(t / 46, 3)) * loopMul();
 
@@ -314,6 +363,8 @@
     // while Toy Box upgrades (Clay Wax / Boot Camp / Recruit Tent) let you flip them cleanly into positive blue!
     if (kind === 'shots') v = E.pick(late ? [-1, -1, 0] : [-1, 0, 1]);
     else if (kind === 'ally') v = E.pick(late ? [-1, 0, 1] : [-1, 0, 1]);
+    else if (K.betaRec) v = E.pick(kind === 'recTank' || kind === 'recHeli' ? [0, 1, 1] : [0, 1, 1, 2]);
+    else if (K.betaFuel) v = 1;
     else if (kind === 'rate') v = E.pick(late ? [-15, -10, -5, 5] : [-10, -10, -5, 5]);
     else if (kind === 'dmg') v = E.pick(late ? [-3, -2, -1, 1] : [-2, -2, -1, 1]) * (1 + tier);
     else if (kind === 'pierce') v = E.pick([-1, 0]);
@@ -342,6 +393,17 @@
     ]) : { label: 'BREACHED!', apply: (x, y) => { dropCoins(x, y, 2); dropGems(x, y, 2); addCharge(10); } };
     return { kind: 'breach', breach: 1, heavy: heavy ? 1 : 0, hp, max: hp, dmg, broken: false, bonus, bump: 0 };
   }
+  function pickRosterKind() {
+    const rw = (G.ratio && G.ratio.w) || { rifle: 2, rocket: 2, tank: 2, bike: 2, jeep: 2, heli: 2 };
+    const aff = (G.cmdr && G.cmdr.aff) || {};
+    const keys = ['rifle', 'rocket', 'tank', 'bike', 'jeep', 'heli'];
+    const weights = keys.map(k => (rw[k] || 1) * (aff[k] || 1) * (k === 'heli' && G.stage === 0 && (!G.cmdr || G.cmdr.k !== 'air') ? 0.45 : 1));
+    const tot = weights.reduce((a, b) => a + b, 0);
+    let r = E.rnd() * tot;
+    for (let i = 0; i < keys.length; i++) { r -= weights[i]; if (r <= 0) return keys[i]; }
+    return 'rifle';
+  }
+  const REC_GATE_MAP = { rifle: 'recRifle', rocket: 'recRocket', tank: 'recTank', bike: 'recBike', jeep: 'recJeep', heli: 'recHeli' };
   function spawnRow() {
     const n = G.gateN++;
     // Paired Breach Gates: always come in pairs (Light vs Heavy Vault) — bust through with damage or lose HP!
@@ -353,6 +415,18 @@
         R: breachOpt(!heavyLeft),
         used: false, side: null, n, slide: 0, ph: 0, flex: 0, isBreach: true,
       });
+      return;
+    }
+    // Beta Mode: Composition / Roster Gates & Fuel Surges woven right into the gate rhythm!
+    if (G.beta && !G.rallied && n >= 1 && E.rnd() < 0.40) {
+      const k1 = pickRosterKind();
+      let k2 = pickRosterKind(), guard = 0;
+      while (k2 === k1 && guard++ < 8) k2 = pickRosterKind();
+      const hasAir = G.allies.some(a => a.kind === 'heli') || G.jetWing > 0;
+      const gA = REC_GATE_MAP[k1] || 'recRifle';
+      const gB = hasAir && E.rnd() < 0.28 ? 'fuelSurge' : (REC_GATE_MAP[k2] || 'recBike');
+      const slide = G.stage >= 1 && E.rnd() < 0.2 ? (E.rnd() < .5 ? 1 : -1) : 0;
+      G.rows.push({ y: -GATE_H, L: gateOpt(gA, n), R: gateOpt(gB, n), used: false, side: null, n, slide, grow: false, shift: 0, ph: 0, flex: 0 });
       return;
     }
     let pool = n < 1 ? ['shots', 'rate', 'dmg'] : n < 5 ? ['shots', 'rate', 'dmg', 'ally'] : ['shots', 'rate', 'dmg', 'ally', 'mult'];
@@ -367,7 +441,7 @@
       row[side] = gateOpt(ak, n);
       if (E.rnd() < .35) row[side === 'L' ? 'R' : 'L'] = gateOpt(ak === 'armyMul' ? 'armyAdd' : 'armyMul', n);
     }
-    if (n >= 3 && !G.rallied && !slide && E.rnd() < 0.2) { if (E.rnd() < .5) row.L = null; else row.R = null; }
+    if (n >= 3 && !G.rallied && !slide && !grow && E.rnd() < 0.2) { if (E.rnd() < .5) row.L = null; else row.R = null; }
     G.rows.push(row);
   }
   const FOE_STATS = {
@@ -487,17 +561,80 @@
       for (let i = 0; i < cnt; i++) spawnEnemy('runner', E.rr(105, W - 105), -30 - i * 24);
     }
   }
-  function addAlly() {
+  function addBetaUnit(kind, silent) {
+    const g = G, sw = unitSlot(kind);
+    if (rosterUsed() + sw > g.rosterCap + 0.01) {
+      // If roster is full, heal & empower an existing unit of that type (or grant coins) so gates never feel wasted!
+      const ex = g.allies.find(a => a.kind === kind);
+      if (ex) { ex.hp = ex.max; if (!silent) E.pop(ex.x, ex.y - 26, E.ARCHETYPES[kind].short + ' REINFORCED!', '#b8ff8a', 18); return true; }
+      if (!silent) { dropCoins(g.hero.x, heroY() - 24, 3); E.pop(g.hero.x, heroY() - 36, 'ROSTER FULL +3 ●', '#ffe875', 18); }
+      return false;
+    }
+    const us = unitStats(kind);
+    const cm = g.cmdr || E.cmdrObj();
+    const maxFuel = kind === 'heli' ? 11 * (cm.fuelMul || 1) * (1 + (g.fuelBonus || 0)) : 0;
+    g.allies.push({
+      kind, x: g.hero.x + E.rr(-56, 56), y: heroY() + (kind === 'tank' ? -56 : kind === 'heli' ? -124 : 26),
+      vx: 0, vy: 0, bank: 0, rec: 0, treadT: 0, inv: 0, hp: us.hp, max: us.hp, hitT: 0,
+      fireCd: E.rr(0.05, 0.3), auxCd: E.rr(1.0, 2.2), turAng: -Math.PI / 2,
+      state: 'form', fuel: maxFuel, maxFuel, tetherT: 0,
+    });
+    if (!silent) E.pop(g.hero.x, heroY() - 40, '+1 ' + us.A.short, us.A.col, 22);
+    return true;
+  }
+  function launchJetSortie(count) {
+    const g = G;
+    const n = count || Math.max(1, g.jetWing + (g.rallied ? 1 : 0));
+    const us = unitStats('jet');
+    for (let i = 0; i < n; i++) {
+      const fromLeft = (g.jets.length + i) % 2 === 0;
+      const sx = fromLeft ? -70 - i * 45 : W + 70 + i * 45;
+      const sy = H * 0.82 - i * 30;
+      const ex = fromLeft ? W + 90 : -90;
+      const ey = -90;
+      g.jets.push({ sx, sy, ex, ey, x: sx, y: sy, t: -i * 0.22, life: 1.05, dropped: 0, dmg: us.dmg * (1 + g.stage * 0.45) });
+    }
+    E.sfx('flip');
+    if (g.jets.length <= n) E.pop(W / 2, H * 0.36, 'JET SORTIE!', '#c8a8ff', 24);
+  }
+  function addAlly(kind) {
+    if (G.beta) { addBetaUnit(kind || pickRosterKind()); return; }
     if (G.allies.length < capT()) {
       const T = TEAM[G.team];
       G.allies.push({ x: G.hero.x, y: heroY(), inv: 0, hp: T.hp, max: T.hp, hitT: 0 });
       E.pop(G.hero.x, heroY() - 40, '+1 TEAM', '#8ce0ff', 24);
     }
   }
-  function allySlot(i) { const sp = TEAM[G.team].sp, row = Math.floor(i / 4), j = i % 4, side = j % 2 ? 1 : -1, d = (j >> 1) + 1; return { dx: side * (VEH[G.veh].r - 6 + d * sp - row * sp / 2), dy: 16 + row * (sp + 8) }; }
+  function allySlot(i) {
+    if (G.beta && G.allies[i]) {
+      const a = G.allies[i], k = a.kind;
+      // Generous, staggered 2.5D tactical echelons (never cramped around the Lead Rig!)
+      let idx = 0, sameN = 0;
+      for (let j = 0; j < G.allies.length; j++) {
+        if (G.allies[j].kind === k) { if (j < i) idx++; sameN++; }
+      }
+      const side = idx % 2 ? 1 : -1, ring = Math.floor(idx / 2) + 1;
+      if (k === 'tank') {
+        const dx = sameN === 1 ? 0 : side * (56 + (ring - 1) * 52);
+        return { dx, dy: -62 - (ring - 1) * 44 };
+      }
+      if (k === 'heli') return { dx: side * (78 + (ring - 1) * 46), dy: -132 - (ring - 1) * 34 };
+      if (k === 'bike') return { dx: side * (86 + (ring - 1) * 34), dy: -18 + (ring - 1) * 34 };
+      if (k === 'jeep') return { dx: side * (70 + (ring - 1) * 38), dy: 24 + (ring - 1) * 42 };
+      if (k === 'rocket') return { dx: side * (36 + (ring - 1) * 34), dy: 58 + (ring - 1) * 30 };
+      return { dx: side * (38 + (ring - 1) * 30), dy: 24 + (ring - 1) * 30 };
+    }
+    const sp = TEAM[G.team].sp, row = Math.floor(i / 4), j = i % 4, side = j % 2 ? 1 : -1, d = (j >> 1) + 1;
+    return { dx: side * (VEH[G.veh].r - 6 + d * sp - row * sp / 2), dy: 16 + row * (sp + 8) };
+  }
   function allyHurt(j, d) {
-    const g = G, a = g.allies[j]; if (!a) return; a.hp -= d; a.hitT = .15; E.sfx('hurt');
-    if (a.hp <= 0) { E.burst(a.x, a.y, '#6d8a45', 10); E.popPiece(a.x, a.y, 'helmet', '#6d8a45'); E.pop(a.x, a.y - 20, '−1 TEAM', '#ff8c7a', 22); g.allies.splice(j, 1); }
+    const g = G, a = g.allies[j]; if (!a) return;
+    if (g.beta && a.kind === 'tank') d *= 0.6; // Tank front armor mitigation!
+    a.hp -= d; a.hitT = .15; E.sfx('hurt');
+    if (a.hp <= 0) {
+      const lbl = g.beta && E.ARCHETYPES[a.kind] ? '−1 ' + E.ARCHETYPES[a.kind].short : '−1 TEAM';
+      E.burst(a.x, a.y, '#6d8a45', 10); E.popPiece(a.x, a.y, 'helmet', '#6d8a45'); E.pop(a.x, a.y - 20, lbl, '#ff8c7a', 22); g.allies.splice(j, 1);
+    }
   }
   function spawnEvo(track) {
     const tier = track === 'gun' ? G.gun + 1 : track === 'team' ? G.team + 1 : G.veh + 1;
@@ -514,6 +651,39 @@
   function layoutArmy(hy) {
     const g = G, n = Math.min(130, Math.ceil(g.army)); g.armyPeak = Math.max(g.armyPeak, Math.round(g.army));
     if (n <= 0) { g.dots.length = 0; g.box = null; return; }
+    if (g.beta && g.rallied) {
+      // Layered Mixed-Army Formation (Front: Tanks, Mid: Rifle & Rocket, Flanks: Bikes & Jeeps, Overhead: Helis + Jets!)
+      const mix = g.armyMix || { tank: 0.14, rifle: 0.44, rocket: 0.18, bike: 0.14, jeep: 0.10 };
+      const nTank = Math.max(2, Math.min(10, Math.round(n * mix.tank * 0.45)));
+      const nFlank = Math.max(4, Math.min(18, Math.round(n * (mix.bike + mix.jeep) * 0.7)));
+      const nCore = Math.max(12, Math.min(96, n - nTank - nFlank));
+      const cols = Math.min(18, Math.max(6, Math.ceil(Math.sqrt(nCore * 2.4)))), rows = Math.ceil(nCore / cols), sp = 17;
+      const bw = cols * sp, cx = Math.max(52 + bw / 2, Math.min(W - 52 - bw / 2, g.hero.x)), top = hy - 22;
+      g.dots.length = 0;
+      // Front Vanguard: Tanks
+      for (let i = 0; i < nTank; i++) {
+        const fx = cx + (i - (nTank - 1) / 2) * Math.min(40, (bw + 56) / Math.max(1, nTank));
+        g.dots.push({ x: fx, y: top - 38, ph: i * 1.1, role: 'tank' });
+      }
+      // Mid Core: Riflemen & Rocket Squads
+      const rocketShare = Math.min(0.45, Math.max(0.18, mix.rocket / Math.max(0.2, mix.rifle + mix.rocket)));
+      for (let i = 0; i < nCore; i++) {
+        const r = Math.floor(i / cols), c = i % cols, off = (r % 2) * sp / 2;
+        const isRocket = (i % 5 === 0) || (r >= rows - 1 && (i % 3 === 0)) || (rocketShare > 0.3 && i % 3 === 0);
+        g.dots.push({ x: cx - bw / 2 + c * sp + off + sp / 2, y: top + r * sp, ph: (i * 1.7) % 6.28, role: isRocket ? 'rocket' : 'rifle' });
+      }
+      // Flanks: Recon Bikes & Support Jeeps sweeping left & right wings
+      for (let i = 0; i < nFlank; i++) {
+        const side = i % 2 ? 1 : -1, k = Math.floor(i / 2);
+        const isJeep = k % 3 === 0;
+        const fx = cx + side * (bw / 2 + 32 + (k % 2) * 22);
+        const fy = top - 8 + k * 24 + Math.sin(E.t * 5 + i) * 4;
+        g.dots.push({ x: fx, y: fy, ph: i * 2.1, role: isJeep ? 'jeep' : 'bike' });
+      }
+      g.dots.sort((p, q) => p.y - q.y);
+      g.box = { x0: cx - bw / 2 - 34, x1: cx + bw / 2 + 34, y0: top - 44, y1: top + rows * sp + 10 };
+      return;
+    }
     const cols = Math.min(16, Math.max(4, Math.ceil(Math.sqrt(n * 2.1)))), rows = Math.ceil(n / cols), sp = 14;
     const bw = cols * sp, cx = Math.max(30 + bw / 2, Math.min(W - 30 - bw / 2, g.hero.x)), top = hy - 34;
     g.dots.length = 0;
@@ -536,15 +706,72 @@
       if (d < 190) { e.hp -= gunDmg() * 4; e.y -= 35; e.hitT = 0.12; }
     }
   }
+  function openBranchEvo(tier) {
+    const g = G, cm = g.cmdr || E.cmdrObj();
+    const pair = tier === 2 ? [BETA_BRANCHES.flak, BETA_BRANCHES.rail] : [BETA_BRANCHES.mortar, BETA_BRANCHES.cluster];
+    const pickBranch = br => {
+      const fav = cm.favBranch && cm.favBranch.includes(br.k);
+      g.branches[br.k] = true;
+      if (fav) g.branchMul = +(g.branchMul * 1.2).toFixed(2);
+      if (br.k === 'rail') g.st.pierce = Math.min(4, g.st.pierce + 2);
+      E.sfx('fuse'); g.flash = 0.35; g.flashCol = 'rgba(255,220,120,1)';
+      E.pop(W / 2, H * 0.42, br.name.toUpperCase() + (fav ? ' ★' : '!'), br.col, 34);
+      g.log.push('S' + (g.stage + 1) + ' BRANCH:' + br.k + (fav ? '(fav)' : ''));
+    };
+    if (E.test.autopick) {
+      const fav = pair.find(b => cm.favBranch && cm.favBranch.includes(b.k)) || pair[0];
+      pickBranch(fav); return;
+    }
+    E.openMenu({
+      title: 'EVOLUTION BRANCH',
+      titleCol: '#ffe875',
+      sub: cm.name + ' doctrine · choose how your Lead Rig evolves',
+      confirmTouch: true,
+      items: pair.map(br => {
+        const fav = cm.favBranch && cm.favBranch.includes(br.k);
+        return {
+          label: br.name + (fav ? '  ★ DOCTRINE +20%' : ''),
+          sub: br.desc, col: br.col, h: 78,
+          act: () => pickBranch(br),
+        };
+      }),
+    });
+  }
   function evolve(track) {
     const g = G, h = g.hero;
     if (track === 'army') {
-      g.rallied = true; g.army = Math.max(g.army, 45 + g.allies.length * 12); g.allies.length = 0; g.evos++;
+      g.rallied = true;
+      const rMul = g.beta && g.cmdr ? (g.cmdr.rallyMul || 1) : 1;
+      if (g.beta) {
+        // Capture current mixed-squad ratios before converting into the Zoom-Out Mixed Army!
+        const counts = { rifle: 2, rocket: 1, tank: 1, bike: 1, jeep: 1, heli: 0 };
+        for (const a of g.allies) counts[a.kind] = (counts[a.kind] || 0) + (a.kind === 'tank' ? 2 : 1);
+        const tot = counts.rifle + counts.rocket + counts.tank + counts.bike + counts.jeep;
+        g.armyMix = { rifle: counts.rifle / tot, rocket: counts.rocket / tot, tank: counts.tank / tot, bike: counts.bike / tot, jeep: counts.jeep / tot };
+        // Keep active Helicopters flying overhead during the Fortress Rally!
+        const helis = g.allies.filter(a => a.kind === 'heli');
+        for (const hl of helis) { hl.fuel = hl.maxFuel; hl.state = 'form'; }
+        g.army = Math.max(g.army, Math.round((45 + g.allies.length * 14) * rMul));
+        g.allies = helis;
+        g.targetZoom = 0.74; // Smooth camera zoom-out for the panoramic Mixed-Army Rally!
+        g.jetWing = Math.max(1, g.jetWing);
+        launchJetSortie(2);
+      } else {
+        g.army = Math.max(g.army, 45 + g.allies.length * 12); g.allies.length = 0;
+      }
+      g.evos++;
       g.flash = .45; g.flashCol = 'rgba(130,205,95,1)'; g.shake = .32; E.sfx('fuse'); claySurge();
-      E.pop(W / 2, H * .44, 'ARMY ×' + g.army + '!', '#c7ff85', 52);
+      E.pop(W / 2, H * .44, (g.beta ? 'MIXED ARMY ×' : 'ARMY ×') + g.army + '!', '#c7ff85', g.beta ? 46 : 52);
       g.log.push('S' + (g.stage + 1) + ' RALLY army ' + g.army); return;
     }
     if (track === 'team') {
+      if (g.beta) {
+        g.rosterCap += 2;
+        addBetaUnit(pickRosterKind());
+        g.evos++; g.flash = .4; g.flashCol = 'rgba(255,216,80,1)'; E.sfx('fuse'); claySurge();
+        E.pop(W / 2, H * .44, 'ROSTER CAP ' + g.rosterCap + '!', '#ffe670', 42);
+        return;
+      }
       g.team = Math.min(4, g.team + 1); const T = TEAM[g.team];
       for (const a of g.allies) { a.max = T.hp; a.hp = T.hp; }
       g.evos++; g.flash = .4; g.flashCol = 'rgba(255,216,80,1)'; E.sfx('fuse'); claySurge();
@@ -557,13 +784,17 @@
       g.st.dmg = Math.min(capD(), g.st.dmg * 1.08);
     } else {
       g.veh = Math.min(4, g.veh + 1);
-      const v = VEH[g.veh], gain = Math.max(25, v.hp - h.max);
-      h.max = Math.max(h.max, v.hp); h.hp = Math.min(h.max, h.hp + gain);
+      const v = VEH[g.veh], tgtMax = g.beta && g.cmdr ? Math.round(v.hp * (g.cmdr.hpMul || 1)) : v.hp;
+      const gain = Math.max(25, tgtMax - h.max);
+      h.max = Math.max(h.max, tgtMax); h.hp = Math.min(h.max, h.hp + gain);
+      if (g.beta) g.rosterCap += 1;
     }
     g.evos++; g.flash = .42; g.flashCol = 'rgba(255,216,80,1)'; g.shake = .26; E.sfx('fuse'); claySurge();
     E.pop(W / 2, H * .44, (track === 'gun' ? GUNS[g.gun].name : VEH[g.veh].name).toUpperCase() + '!', '#ffe670', 50);
-    E.pop(W / 2, H * .44 + 48, track === 'gun' ? 'NEW CEILING: DMG ' + capD() + ' · RATE ' + capR() : 'NEW CEILING: SHOTS ' + capS() + ' · TEAM ' + capT(), '#c8ff8a', 21);
+    E.pop(W / 2, H * .44 + 48, track === 'gun' ? 'NEW CEILING: DMG ' + capD() + ' · RATE ' + capR() : 'NEW CEILING: SHOTS ' + capS() + (g.beta ? ' · ROSTER +1' : ' · TEAM ' + capT()), '#c8ff8a', 21);
     g.log.push('S' + (g.stage + 1) + ' EVOLVE ' + (track === 'gun' ? GUNS[g.gun].name : VEH[g.veh].name));
+    // Beta Mode: Divergent Branching Evolutions at Gun Tier 2 and Tier 4!
+    if (g.beta && track === 'gun' && (g.gun === 2 || g.gun === 4)) openBranchEvo(g.gun);
   }
   function spawnBarricade() {
     // Bias barricade into the player's current lane to punish camping in one spot
@@ -650,7 +881,7 @@
   }
   function shopOffers() {
     const g = G, pool = [
-      { label: '+2 TEAM', sub: 'Two squadmates join', cost: 24, ok: () => g.allies.length < capT() && !g.rallied, buy: () => { addAlly(); addAlly(); } },
+      { label: '+2 TEAM', sub: 'Two squadmates join', cost: 24, ok: () => !g.beta && g.allies.length < capT() && !g.rallied, buy: () => { addAlly(); addAlly(); } },
       { label: '+25 ARMY', sub: 'Reinforce your clay army', cost: 26, ok: () => g.rallied, buy: () => { g.army = Math.min(MAX_ARMY, g.army + 25); } },
       { label: 'Field repair', sub: 'Restore 60% HP & heal the team', cost: 18, ok: () => g.hero.hp < g.hero.max, buy: () => { g.hero.hp = Math.min(g.hero.max, g.hero.hp + g.hero.max * .6); for (const a of g.allies) a.hp = a.max; } },
       { label: '+1 SHOT', sub: 'One more bullet per volley', cost: 36, ok: () => g.st.shots < capS(), buy: () => { g.st.shots = Math.min(capS(), g.st.shots + 1); } },
@@ -658,8 +889,32 @@
       { label: '+30% DAMAGE', sub: 'Up to your gun ceiling', cost: 28, ok: () => g.st.dmg < capD(), buy: () => { g.st.dmg = Math.min(capD(), g.st.dmg * 1.3); } },
       { label: 'Evolve gun now', sub: 'Raises gun ceiling + Clay Surge', cost: 56, ok: () => g.gun < 4, buy: () => evolve('gun') },
       { label: 'Evolve ride now', sub: 'Raises shots & team ceiling + HP', cost: 56, ok: () => g.veh < 4, buy: () => evolve('veh') },
-      { label: 'Evolve team now', sub: 'Tougher squad with more shots', cost: 50, ok: () => g.team < 4 && g.allies.length > 0, buy: () => evolve('team') },
+      { label: 'Evolve team now', sub: 'Tougher squad with more shots', cost: 50, ok: () => !g.beta && g.team < 4 && g.allies.length > 0, buy: () => evolve('team') },
     ].filter(o => o.ok());
+    // Beta Mode: Roster Recruits, Slot Expansion, Jet Sortie Wing & Fuel/Munitions Overcharge!
+    if (g.beta && !g.rallied) {
+      const rk = pickRosterKind(), A = E.ARCHETYPES[rk];
+      const sw = unitSlot(rk);
+      if (rosterUsed() + sw <= g.rosterCap + 0.01) {
+        pool.push({ label: 'Recruit: ' + A.name, sub: A.desc + ' (' + sw + ' slot' + (sw > 1 ? 's' : '') + ')', cost: Math.round(20 + sw * 12), col: A.col, buy: () => addBetaUnit(rk) });
+      } else {
+        pool.push({ label: '+2 Roster Slots', sub: 'Expand squad cap & recruit ' + A.short, cost: 34, col: '#6b8c42', buy: () => { g.rosterCap += 2; addBetaUnit(rk); } });
+      }
+      pool.push({
+        label: 'Fuel & Munitions Pack',
+        sub: '+15% squad DMG, +35% Heli fuel & full refuel',
+        cost: 28, col: '#d99828',
+        buy: () => { g.munitionsBoost += 0.15; g.fuelBonus += 0.35; for (const a of g.allies) if (a.kind === 'heli') { a.maxFuel *= 1.35; a.fuel = a.maxFuel; a.state = 'form'; } },
+      });
+      if (g.jetWing < 2) {
+        pool.push({
+          label: g.jetWing ? '+1 Jet Sortie Wing' : 'Unlock Jet Sorties',
+          sub: 'Periodic Clay Strike Jet strafe passes every stage',
+          cost: 42, col: '#8a5cc4',
+          buy: () => { g.jetWing++; if (!g.jetCd) g.jetCd = 7; },
+        });
+      }
+    }
     // Prices follow coin income (~2x per stage): roughly one good pick per stop, a second needs saving (Dec 19 rebalance)
     const priceMul = 1.8 * Math.pow(2.1, Math.min(4, g.stage));
     for (const o of pool) o.cost = Math.round(o.cost * priceMul);
@@ -710,9 +965,244 @@
     g.winT = 0; g.winBoomT = 0; g.winStarShown = 0; g.winName = ''; g.winBonus = 0;
     g.rows.length = 0; g.enemies.length = 0; g.crates.length = 0; g.orbs.length = 0; g.marks.length = 0; g.shells.length = 0; g.bullets.length = 0; g.decals.length = 0;
     g.airstrikes.length = 0; g.salvos.length = 0; g.supportHeli = null; g.battleship = null; g.cameo = null; g.homers.length = 0;
+    if (g.beta) {
+      g.jets.length = 0; g.repairPulses.length = 0;
+      g.targetZoom = (stageIdx() === 3 && g.rallied) ? 0.74 : 1;
+      for (const a of g.allies) { if (a.kind === 'heli') { a.fuel = a.maxFuel; a.state = 'form'; } a.tetherT = 0; }
+    }
     // Snappier Stage 2+ opening pressure so Pine Road hits the ground running!
     g.rallyT = 0; g.gateT = 2.0; g.waveT = 0.6; g.bruteT = 7.5; g.crateT = 15; g.bombT = 4.2; g.heliT = 3.5; g.mortarT = 5.5; g.barT = 6.5; g.specT = 4.0; g.banner = 3.0;
     // Roadside props are not reshuffled here (they used to swap in place); the new stage's props roll in as old ones scroll off.
+  }
+
+  // ---------- Beta Mode: 7 Tactical Unit Archetypes AI, Separation Physics & Jet Sorties ----------
+  const UNIT_RAD = { rifle: 19, rocket: 21, bike: 24, jeep: 28, tank: 34, heli: 36 };
+  function updateBetaAllies(dt, hy) {
+    const g = G, h = g.hero, cm = g.cmdr || E.cmdrObj();
+    const huntBase = 240 * (cm.huntMul || 1);
+    const claimedGems = new Set(), claimedFoes = new Set();
+    let refuelIdx = 0;
+
+    for (let i = 0; i < g.allies.length; i++) {
+      const a = g.allies[i], sl = allySlot(i), us = unitStats(a.kind);
+      if (a.inv > 0) a.inv -= dt; if (a.hitT > 0) a.hitT -= dt;
+      if (a.rec > 0) a.rec = Math.max(0, a.rec - dt * 14);
+      const prevX = a.x, prevY = a.y;
+      const homeX = Math.max(40, Math.min(W - 40, h.x + sl.dx));
+      const homeY = Math.max(135, Math.min(yMax() + 24, hy + sl.dy));
+
+      // 1. Movement & Role AI
+      if (a.kind === 'heli') {
+        if (a.state === 'refuel') {
+          // Staggered refuel perches beside Lead Rig so multiple refueling helis never stack!
+          const side = (refuelIdx % 2 ? 1 : -1), tier = Math.floor(refuelIdx / 2);
+          refuelIdx++;
+          const rx = Math.max(52, Math.min(W - 52, h.x + side * (66 + tier * 42)));
+          const ry = Math.max(120, hy - 38 - tier * 36);
+          a.x += (rx - a.x) * Math.min(1, dt * 6);
+          a.y += (ry - a.y) * Math.min(1, dt * 6);
+          a.fuel = Math.min(a.maxFuel, a.fuel + (a.maxFuel / (3.4 / (cm.refuelMul || 1))) * dt);
+          if (a.fuel >= a.maxFuel) {
+            a.state = 'form';
+            E.pop(a.x, a.y - 26, 'HELI FUELED!', '#9be0ff', 15);
+            E.sfx('flip');
+          }
+          a.vx = (a.x - prevX) / Math.max(0.001, dt);
+          a.bank += (Math.max(-0.22, Math.min(0.22, a.vx * 0.001)) - (a.bank || 0)) * Math.min(1, dt * 10);
+          continue; // does not fire while refueling
+        }
+        // Patrol overhead with subtle weave while burning fuel
+        const sweepX = Math.max(54, Math.min(W - 54, homeX + Math.sin(E.t * 2.0 + i * 2.3) * 66));
+        const sweepY = Math.max(115, homeY + Math.cos(E.t * 2.6 + i) * 16);
+        a.x += (sweepX - a.x) * Math.min(1, dt * 5.5);
+        a.y += (sweepY - a.y) * Math.min(1, dt * 5.5);
+        a.fuel -= dt;
+        if (a.fuel <= 0) {
+          a.fuel = 0; a.state = 'refuel';
+          E.pop(a.x, a.y - 24, 'REFUELING…', '#ffd066', 15);
+          E.sfx('move');
+          continue;
+        }
+      } else if (a.kind === 'bike' || a.kind === 'jeep') {
+        // Hunter & Fetcher AI with target de-duplication + strict bounds & 2.6s tether guardrail
+        const rHunt = (a.kind === 'bike' ? huntBase : huntBase * 0.72);
+        let tx = homeX, ty = homeY, chasing = false;
+        if (a.tetherT > 2.6) {
+          a.tetherT = Math.max(0, a.tetherT - dt * 2.5);
+        } else {
+          let bestGem = null, bd = rHunt;
+          for (const q of g.gems) {
+            if (claimedGems.has(q) || q.y < 110 || q.y > yMax() || q.x < 36 || q.x > W - 36) continue;
+            const d = Math.hypot(q.x - a.x, q.y - a.y);
+            if (d < bd) { bd = d; bestGem = q; }
+          }
+          if (bestGem) {
+            claimedGems.add(bestGem);
+            tx = bestGem.x; ty = bestGem.y; chasing = true;
+          } else if (a.kind === 'bike') {
+            let bestE = null, be = rHunt * 1.15;
+            for (const e of g.enemies) {
+              if (claimedFoes.has(e) || e.hp <= 0 || e.y < 95 || e.y > hy - 20) continue;
+              const pri = (e.kind === 'sniper' || e.kind === 'mortar' || e.kind === 'bombcart' || e.kind === 'runner') ? 0.65 : 1;
+              const d = Math.hypot(e.x - a.x, e.y - a.y) * pri;
+              if (d < be) { be = d; bestE = e; }
+            }
+            if (bestE) {
+              claimedFoes.add(bestE);
+              tx = Math.max(42, Math.min(W - 42, bestE.x + (a.x < bestE.x ? -38 : 38)));
+              ty = Math.max(130, Math.min(yMax(), bestE.y + 86));
+              chasing = true;
+            }
+          }
+          if (chasing) a.tetherT += dt; else a.tetherT = Math.max(0, a.tetherT - dt * 1.5);
+        }
+        // Smoothly steer toward target with a capped physical speed (no teleport-lerp zipping across the road!)
+        const txC = Math.max(38, Math.min(W - 38, tx)), tyC = Math.max(110, Math.min(yMax() + 18, ty));
+        const ddx = txC - a.x, ddy = tyC - a.y, dd = Math.hypot(ddx, ddy);
+        const reconBoost = cm.k === 'recon' ? 1.12 : 1.0;
+        const maxSpd = (a.kind === 'bike' ? 265 : 210) * reconBoost;
+        if (dd > 1) {
+          const step = Math.min(dd, Math.min(dd * (a.kind === 'bike' ? 4.8 : 4.2), maxSpd) * dt);
+          a.x += (ddx / dd) * step;
+          a.y += (ddy / dd) * step;
+        }
+        for (let gi = g.gems.length - 1; gi >= 0; gi--) {
+          const q = g.gems[gi];
+          if (Math.hypot(q.x - a.x, q.y - a.y) < (a.kind === 'bike' ? 36 : 30)) {
+            g.gems.splice(gi, 1);
+            if (q.coin) { g.coins++; g.coinsTotal++; } else g.xp += q.v;
+            E.sfx('gem');
+          }
+        }
+        if (a.kind === 'jeep' && (a.auxCd -= dt) <= 0 && !g.won) {
+          a.auxCd = 3.2;
+          let healed = false;
+          if (h.hp < h.max) { h.hp = Math.min(h.max, h.hp + h.max * 0.08); healed = true; }
+          for (const o of g.allies) {
+            if (o.hp < o.max && Math.hypot(o.x - a.x, o.y - a.y) < 185) { o.hp = Math.min(o.max, o.hp + o.max * 0.18); healed = true; }
+          }
+          if (healed) {
+            g.repairPulses.push({ x: a.x, y: a.y, t: 0 });
+            E.puff(a.x, a.y, 12, '#a8f0a8', 2);
+          }
+        }
+      } else {
+        const sp = a.kind === 'tank' ? 6.5 : 10;
+        a.x += (homeX - a.x) * Math.min(1, dt * sp);
+        a.y += (homeY - a.y) * Math.min(1, dt * sp);
+      }
+
+      // Pressed clay tread marks behind squad Tanks & Jeeps + velocity-driven banking!
+      if ((a.kind === 'tank' || a.kind === 'jeep') && (g.scr || 0) > 25 && ((a.treadT = (a.treadT || 0) - dt) <= 0)) {
+        a.treadT = 0.18;
+        addDecal('tread', a.x, a.y + 16, a.kind === 'tank' ? 16 : 12);
+      }
+      a.vx = (a.x - prevX) / Math.max(0.001, dt);
+      a.vy = (a.y - prevY) / Math.max(0.001, dt);
+      const maxBank = a.kind === 'heli' ? 0.22 : a.kind === 'bike' ? 0.24 : 0.10;
+      a.bank = (a.bank || 0) + (Math.max(-maxBank, Math.min(maxBank, a.vx * 0.0009)) - (a.bank || 0)) * Math.min(1, dt * 11);
+
+      // 2. Role-Distinct Weapon Fire
+      if (g.won) continue;
+      const aimTgt = g.boss || g.enemies.filter(e => e.hp > 0 && e.y > 0 && e.y < a.y + 40).sort((p, q) => (a.kind === 'rocket' || a.kind === 'tank' ? q.max - p.max : Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y)))[0];
+      const wantAng = aimTgt ? Math.atan2(aimTgt.y - a.y, aimTgt.x - a.x) : -Math.PI / 2;
+      let da = wantAng - (a.turAng || -Math.PI / 2);
+      while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283;
+      a.turAng = (a.turAng || -Math.PI / 2) + da * Math.min(1, dt * 10);
+
+      if ((a.fireCd -= dt) <= 0) {
+        a.fireCd = 1 / Math.max(0.4, us.rate);
+        a.rec = 1;
+        if (a.kind === 'rifle') {
+          g.bullets.push({ x: a.x, y: a.y - 14, vx: 0, vy: -900, dmg: us.dmg, pierce: 0, bounce: 0, hitSet: null, kind: 'std', gateBonus: 0.35 });
+        } else if (a.kind === 'rocket') {
+          const ang = aimTgt ? Math.atan2(aimTgt.y - a.y, aimTgt.x - a.x) : -Math.PI / 2;
+          g.bullets.push({ x: a.x, y: a.y - 16, vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760, dmg: us.dmg, pierce: 0, bounce: 0, hitSet: null, kind: 'rocket', splash: 58, antiArmor: 1.35 });
+        } else if (a.kind === 'tank') {
+          if (aimTgt) {
+            const bigAoe = cm.k === 'armor' ? 1 : 0;
+            g.shells.push({ x: a.x, y: a.y - 16, tx: aimTgt.x, ty: aimTgt.y + 10, t: 0, life: 0.44, dmg: us.dmg * 1.45, big: bigAoe });
+          } else {
+            g.bullets.push({ x: a.x, y: a.y - 20, vx: 0, vy: -860, dmg: us.dmg, pierce: 1, bounce: 0, hitSet: null, kind: 'rocket', splash: 46 });
+          }
+        } else if (a.kind === 'bike') {
+          const ang = aimTgt ? Math.atan2(aimTgt.y - a.y, aimTgt.x - a.x) : -Math.PI / 2;
+          g.bullets.push({ x: a.x, y: a.y - 12, vx: Math.cos(ang) * 940, vy: Math.sin(ang) * 940, dmg: us.dmg, pierce: 0, bounce: 0, hitSet: null, kind: 'mini' });
+        } else if (a.kind === 'jeep') {
+          const ang = aimTgt ? Math.atan2(aimTgt.y - a.y, aimTgt.x - a.x) : -Math.PI / 2;
+          g.bullets.push({ x: a.x, y: a.y - 14, vx: Math.cos(ang) * 920, vy: Math.sin(ang) * 920, dmg: us.dmg, pierce: 0, bounce: 0, hitSet: null, kind: 'mini' });
+        } else if (a.kind === 'heli') {
+          for (const ox of [-14, 14]) g.bullets.push({ x: a.x + ox, y: a.y - 12, vx: 0, vy: -960, dmg: us.dmg * 0.65, pierce: 1, bounce: 0, hitSet: null, kind: 'mini' });
+          if ((a.auxCd -= 1 / Math.max(0.4, us.rate)) <= 0 && aimTgt) {
+            a.auxCd = 1.4;
+            g.homers.push({ x: a.x, y: a.y - 14, vx: E.rr(-80, 80), vy: -420, t: 0, life: 1.5, dmg: us.dmg * 1.9, nonSpecial: 1 });
+          }
+        }
+      }
+    }
+
+    // 3. Soft-body 2D separation solver (2 passes) so units NEVER stack on each other or on the Lead Rig!
+    const heroGround = g.veh < 4, heroR = VEH[g.veh].r + 14;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < g.allies.length; i++) {
+        const a = g.allies[i], airA = a.kind === 'heli', rA = UNIT_RAD[a.kind] || 20;
+        // Separate ground units from the Lead Rig
+        if (!airA && heroGround) {
+          let dx = a.x - h.x, dy = a.y - hy, d = Math.hypot(dx, dy);
+          const minD = rA + heroR;
+          if (d < minD) {
+            if (d < 0.01) { dx = (i % 2 ? 1 : -1); dy = 0.4; d = Math.hypot(dx, dy); }
+            const push = (minD - d) * 0.72;
+            a.x += (dx / d) * push; a.y += (dy / d) * push;
+          }
+        }
+        // Separate unit-to-unit (ground vs ground, air vs air)
+        for (let j = i + 1; j < g.allies.length; j++) {
+          const b = g.allies[j], airB = b.kind === 'heli';
+          if (airA !== airB) continue;
+          const minD = rA + (UNIT_RAD[b.kind] || 20);
+          let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+          if (d < minD) {
+            if (d < 0.01) { dx = (j % 2 ? 1 : -1); dy = 0.35; d = Math.hypot(dx, dy); }
+            const push = (minD - d) * 0.52;
+            const nx = dx / d, ny = dy / d;
+            a.x -= nx * push; a.y -= ny * push;
+            b.x += nx * push; b.y += ny * push;
+          }
+        }
+        a.x = Math.max(36, Math.min(W - 36, a.x));
+        a.y = Math.max(airA ? 105 : 125, Math.min(yMax() + 30, a.y));
+      }
+    }
+  }
+  function updateJets(dt) {
+    const g = G;
+    if (!g.won && (g.jetWing > 0 || g.rallied)) {
+      const cdBase = g.rallied ? 4.8 : (g.cmdr && g.cmdr.jetBaseCd ? g.cmdr.jetBaseCd : 12.5);
+      if (g.jetCd <= 0) g.jetCd = cdBase;
+      if ((g.jetCd -= dt) <= 0) {
+        g.jetCd = cdBase;
+        launchJetSortie();
+      }
+    }
+    for (let i = g.jets.length - 1; i >= 0; i--) {
+      const j = g.jets[i]; j.t += dt;
+      if (j.t < 0) continue;
+      const f = j.t / j.life;
+      j.x = j.sx + (j.ex - j.sx) * f;
+      j.y = j.sy + (j.ey - j.sy) * f;
+      const want = Math.min(5, Math.floor(f * 6));
+      while (j.dropped < want) {
+        j.dropped++;
+        const dx = Math.max(45, Math.min(W - 45, j.x + E.rr(-18, 18)));
+        const dy = Math.max(90, Math.min(heroY() - 50, j.y + E.rr(-14, 14)));
+        E.burst(dx, dy, '#9be0ff', 9); E.puff(dx, dy, 14, '#f2e8d4', 3); E.sfx('boom');
+        for (const e of g.enemies) if (Math.hypot(e.x - dx, e.y - dy) < 92 + e.r) { e.hp -= j.dmg; e.hitT = 0.1; }
+        for (const c of g.crates) if (Math.hypot(c.x - dx, c.y - dy) < 92) { c.hp -= j.dmg * 0.7; c.hitT = 0.1; }
+        if (g.boss && Math.hypot(g.boss.x - dx, g.boss.y - dy) < 115 + g.boss.w * 0.35) hitBossSpec(g.boss, j.dmg * 0.85, dx, dy);
+      }
+      if (j.t >= j.life) g.jets.splice(i, 1);
+    }
   }
 
   // ---------- update ----------
@@ -760,9 +1250,14 @@
 
     // move & steering bank
     const V = VEH[g.veh];
-    h.x = Math.max(V.r + 14, Math.min(W - V.r - 14, h.x + E.input.ax * V.spd * dt));
+    const moveSpd = V.spd * (g.beta && g.cmdr ? (g.cmdr.moveMul || 1) : 1);
+    h.x = Math.max(V.r + 14, Math.min(W - V.r - 14, h.x + E.input.ax * moveSpd * dt));
     if (!h.y) h.y = H * 0.8;
-    h.y = Math.max(yMin(), Math.min(yMax(), h.y + E.input.ay * V.spd * 0.75 * dt));
+    h.y = Math.max(yMin(), Math.min(yMax(), h.y + E.input.ay * moveSpd * 0.75 * dt));
+    if (g.beta) {
+      g.camZoom += ((g.targetZoom || 1) - g.camZoom) * Math.min(1, dt * 2.2);
+      for (let i = g.repairPulses.length - 1; i >= 0; i--) { g.repairPulses[i].t += dt; if (g.repairPulses[i].t >= 0.55) g.repairPulses.splice(i, 1); }
+    }
     const targetTilt = E.input.ax * (g.veh === 4 ? 0.14 : g.veh === 1 ? 0.12 : g.veh >= 2 ? 0.06 : 0.05);
     h.tilt += (targetTilt - h.tilt) * Math.min(1, dt * 12);
     if (h.recoil > 0) h.recoil = Math.max(0, h.recoil - dt * 18);
@@ -779,11 +1274,16 @@
     }
 
     layoutArmy(hy); clampStats();
-    for (let i = 0; i < g.allies.length; i++) {
-      const a = g.allies[i], sl = allySlot(i);
-      a.x += (h.x + sl.dx - a.x) * Math.min(1, dt * 10);
-      a.y = hy + sl.dy;
-      if (a.inv > 0) a.inv -= dt; if (a.hitT > 0) a.hitT -= dt;
+    if (g.beta) {
+      updateBetaAllies(dt, hy);
+      updateJets(dt);
+    } else {
+      for (let i = 0; i < g.allies.length; i++) {
+        const a = g.allies[i], sl = allySlot(i);
+        a.x += (h.x + sl.dx - a.x) * Math.min(1, dt * 10);
+        a.y = hy + sl.dy;
+        if (a.inv > 0) a.inv -= dt; if (a.hitT > 0) a.hitT -= dt;
+      }
     }
     if (h.inv > 0) h.inv -= dt; if (h.flash > 0) h.flash -= dt;
 
@@ -792,20 +1292,30 @@
     let guard = 0;
     while (h.fireCd <= 0 && guard++ < 4) {
       h.fireCd += 1 / rateNow();
-      const n = g.st.shots, gap = Math.min(16, 90 / n), GN = GUNS[g.gun], dm = gunDmg(), pc = g.st.pierce + F.pierce + GN.pierce;
+      const n = g.st.shots, gap = Math.min(16, 90 / n), GN = GUNS[g.gun], dm = gunDmg();
+      const brRail = g.beta && g.branches.rail ? 3 : 0;
+      const brFlak = g.beta && g.branches.flak ? 1 : 0;
+      const pc = g.st.pierce + F.pierce + GN.pierce + brRail;
       const jit = g.gun === 2 ? 0.055 : 0;
-      const bkind = g.gun === 4 ? 'rocket' : g.gun === 3 ? 'plasma' : g.gun === 2 ? 'mini' : 'std';
+      const bkind = g.gun === 4 ? 'rocket' : (g.gun === 3 || brRail) ? 'plasma' : g.gun === 2 ? 'mini' : 'std';
       for (let i = 0; i < n; i++) {
-        const o = i - (n - 1) / 2, ang = o * 0.036 + (jit ? E.rr(-jit, jit) : 0);
-        g.bullets.push({ x: h.x + o * gap, y: hy - 26, vx: Math.sin(ang) * 920, vy: -Math.cos(ang) * 920, dmg: dm, pierce: pc, bounce: g.relics.ricochet ? 1 : 0, hitSet: null, kind: bkind });
+        const o = i - (n - 1) / 2, ang = o * (brFlak ? 0.052 : 0.036) + (jit ? E.rr(-jit, jit) : 0);
+        g.bullets.push({ x: h.x + o * gap, y: hy - 26, vx: Math.sin(ang) * (brRail ? 1120 : 920), vy: -Math.cos(ang) * (brRail ? 1120 : 920), dmg: dm, pierce: pc, bounce: g.relics.ricochet ? 1 : 0, hitSet: null, kind: bkind, flak: brFlak, antiArmor: g.beta && g.branches.mortar ? 1.25 : 1 });
       }
-      const T = TEAM[g.team];
-      for (const a of g.allies) for (let q = 0; q < T.shots; q++) g.bullets.push({ x: a.x + (q - (T.shots - 1) / 2) * 7, y: a.y - 16, vx: 0, vy: -900, dmg: dm * T.dmg, pierce: pc, bounce: 0, hitSet: null, kind: 'std' });
+      // Beta Branch: Cluster Rockets spawns homing micro-rockets on hero bursts!
+      if (g.beta && g.branches.cluster && g.homers.length < 18 && E.rnd() < 0.34) {
+        g.homers.push({ x: h.x + E.rr(-18, 18), y: hy - 24, vx: E.rr(-140, 140), vy: -380, t: 0, life: 1.5, dmg: dm * 1.4, nonSpecial: 1 });
+      }
+      if (!g.beta) {
+        const T = TEAM[g.team];
+        for (const a of g.allies) for (let q = 0; q < T.shots; q++) g.bullets.push({ x: a.x + (q - (T.shots - 1) / 2) * 7, y: a.y - 16, vx: 0, vy: -900, dmg: dm * T.dmg, pierce: pc, bounce: 0, hitSet: null, kind: 'std' });
+      }
       if (g.army > 0 && g.dots.length) {
         const kk = Math.min(24, Math.ceil(g.army / 6));
         for (let i = 0; i < kk; i++) {
           const d = g.dots[Math.floor(E.rnd() * g.dots.length)];
-          g.bullets.push({ x: d.x, y: d.y - 8, vx: 0, vy: -900, dmg: dm * ARMY_DMG * g.army / kk, pierce: pc, bounce: 0, hitSet: null, army: 1, kind: 'std' });
+          const isRkt = d.role === 'rocket' || d.role === 'tank';
+          g.bullets.push({ x: d.x, y: d.y - 8, vx: 0, vy: -900, dmg: dm * ARMY_DMG * g.army / kk * (isRkt ? 1.2 : 1), pierce: pc, bounce: 0, hitSet: null, army: 1, kind: isRkt ? 'rocket' : 'std' });
         }
       }
       h.flash = 0.026; h.recoil = Math.min(1, h.recoil + 0.55); E.sfx('shoot');
@@ -822,9 +1332,14 @@
       g.turretT = 0.25; const d = Math.hypot(aimTgt.x - h.x, aimTgt.y - hy) || 1;
       g.bullets.push({ x: h.x, y: hy - 10, vx: (aimTgt.x - h.x) / d * 920, vy: (aimTgt.y - hy) / d * 920, dmg: gunDmg() * .65, pierce: 0, bounce: 0, hitSet: null, tur: 1, kind: 'mini' });
     }
-    if (V.cannon && (g.cannonT -= dt) <= 0) {
+    if ((V.cannon || (g.beta && g.branches.mortar)) && (g.cannonT -= dt) <= 0) {
       const t = g.boss || g.enemies.filter(e => e.y < hy - 60 && e.y > 0).sort((a, b) => b.max - a.max)[0];
-      if (t) { g.cannonT = 1.25; h.turRec = 1; g.shells.push({ x: h.x, y: hy - 22, tx: t.x, ty: t.y + 20, t: 0, life: .48, dmg: gunDmg() * 6.5 }); E.sfx('flip'); }
+      if (t) {
+        const cMul = (g.beta && g.cmdr ? (g.cmdr.cannonMul || 1) : 1) * (g.beta && g.branches.mortar ? 1.4 : 1);
+        g.cannonT = g.beta && g.branches.mortar ? 1.05 : 1.25; h.turRec = 1;
+        g.shells.push({ x: h.x, y: hy - 22, tx: t.x, ty: t.y + 20, t: 0, life: .48, dmg: gunDmg() * 6.5 * cMul, big: g.beta && g.branches.mortar ? 1 : 0 });
+        E.sfx('flip');
+      }
     }
     // arcing friendly shells (tank cannon + Clay Barrage)
     for (let i = g.shells.length - 1; i >= 0; i--) {
@@ -879,7 +1394,10 @@
         addDecal('crater', hr.x, hr.y, 16);
         E.burst(hr.x, hr.y, '#e87a38', 10); E.puff(hr.x, hr.y, 14, '#efe4cc', 3); E.sfx('boom');
         for (const e of g.enemies) if (Math.hypot(e.x - hr.x, e.y - hr.y) < 76 + e.r) { e.hp -= hr.dmg; e.hitT = 0.1; }
-        if (g.boss && Math.hypot(g.boss.x - hr.x, g.boss.y - hr.y) < 90 + g.boss.w * 0.35) hitBossSpec(g.boss, hr.dmg, hr.x, hr.y);
+        if (g.boss && Math.hypot(g.boss.x - hr.x, g.boss.y - hr.y) < 90 + g.boss.w * 0.35) {
+          if (hr.nonSpecial) { g.boss.hp -= hr.dmg; g.boss.hitT = 0.08; }
+          else hitBossSpec(g.boss, hr.dmg, hr.x, hr.y);
+        }
       }
     }
     // Battleship broadside cameo timer
@@ -964,7 +1482,7 @@
     if (g.stress) { while (g.enemies.length < 120) spawnEnemy(E.pick(['grunt', 'runner', 'brute']), E.rr(30, W - 30), E.rr(-400, 0)); }
 
     // bullets
-    const gateMult = (1 + 0.25 * (g.build.passives.gates || 0)) * (1 + 0.10 * (E.meta.up.gate || 0)) * (g.relics.gate2x ? 2 : 1);
+    const gateMult = (1 + 0.25 * (g.build.passives.gates || 0)) * (1 + 0.10 * (E.meta.up.gate || 0)) * (g.relics.gate2x ? 2 : 1) * (g.beta && g.cmdr ? (g.cmdr.gateMul || 1) : 1);
     for (let i = g.bullets.length - 1; i >= 0; i--) {
       const b = g.bullets[i]; b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.kind === 'rocket' && E.rnd() < 0.35) E.puff(b.x, b.y + 8, 5, '#ede3cf', 1);
@@ -993,7 +1511,7 @@
           dead = true; break;
         }
         const dmgBonus = Math.min(0.85, Math.max(0, Math.sqrt(Math.max(1, b.dmg) / 24) - 1));
-        o.hits += 1 + dmgBonus; g.gateHits++; o.bump = Math.max(o.bump, 0.09); o.hitT = 0.07;
+        o.hits += (1 + dmgBonus) * (1 + (b.gateBonus || 0)); g.gateHits++; o.bump = Math.max(o.bump, 0.09); o.hitT = 0.07;
         if (!o.sparkT || E.t > o.sparkT) { // impact splash where the round smacks the pane (throttled)
           o.sparkT = E.t + 0.06; o.hx = b.x; o.hy = r.y - 30 + E.rr(-8, 8); o.ringT = 0.22;
           E.burst(b.x, r.y - 26, K0(o).good(o.v) ? '#9fd6ff' : '#ffb2a4', 3);
@@ -1054,9 +1572,10 @@
         }
         if (hitTower) { g.bullets.splice(i, 1); continue; }
         if (Math.abs(b.x - bs.x) < bs.w / 2 && Math.abs(b.y - bs.y) < bs.h / 2) {
-          if (b.special) hitBossSpec(bs, b.arty ? b.dmg : b.dmg * (1 + F.burn), b.x, b.y, b.specPierce);
-          else { bs.hp -= b.dmg * (1 + F.burn); bs.hitT = .06; }
-          if (F.boom) E.puff(b.x, b.y, 9, '#f2d085', 2);
+          const bossDmg = (b.arty ? b.dmg : b.dmg * (1 + F.burn)) * (b.antiArmor || 1);
+          if (b.special) hitBossSpec(bs, bossDmg, b.x, b.y, b.specPierce);
+          else { bs.hp -= bossDmg; bs.hitT = .06; }
+          if (F.boom || b.flak) E.puff(b.x, b.y, 9, '#f2d085', 2);
           g.bullets.splice(i, 1); E.sfx('hit'); continue;
         }
       }
@@ -1068,9 +1587,10 @@
         if (dx * dx + dy * dy < (e.r + 6) * (e.r + 6)) {
           if (b.hitSet && b.hitSet.includes(e)) continue;
           let dealt = b.dmg;
+          if (b.antiArmor && (e.kind === 'brute' || e.kind === 'apc' || e.kind === 'shield')) dealt *= b.antiArmor;
           if (e.kind === 'para' && e.z > 6) dealt *= 1.5; // crisp bonus for shooting paratroopers mid-air!
           if (e.kind === 'shield' && e.shieldHp > 0) {
-            const bypass = b.pierce > 0 || b.kind === 'rocket' || b.kind === 'plasma' || F.boom || F.chain > 0;
+            const bypass = b.pierce > 0 || b.kind === 'rocket' || b.kind === 'plasma' || F.boom || F.chain > 0 || b.flak;
             if (!bypass) {
               e.shieldHp -= dealt; dealt *= 0.3;
               if (e.shieldHp <= 0) {
@@ -1079,6 +1599,12 @@
             }
           }
           e.hp -= dealt; e.hitT = .09; E.sfx('hit'); applyFx(e, b, F);
+          if (b.flak || b.splash) {
+            const sr = b.splash || 58;
+            for (const o of g.enemies) if (o !== e && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) < sr) { o.hp -= dealt * 0.55; o.hitT = 0.08; }
+            E.puff(e.x, e.y, 12, '#f2d085', 2);
+            if (b.flak && e.kind !== 'heli') e.y -= 10;
+          }
           if (g.relics.knock && e.kind !== 'heli') e.y -= 7;
           if (b.pierce > 0) {
             b.pierce--; (b.hitSet || (b.hitSet = [])).push(e);
@@ -1096,7 +1622,7 @@
     }
 
     // enemies
-    const streakCoinMul = 1 + Math.min(4, g.streak) * 0.15 + 0.06 * (E.meta.up.magnet || 0);
+    const streakCoinMul = (1 + Math.min(4, g.streak) * 0.15 + 0.06 * (E.meta.up.magnet || 0)) * (g.beta && g.cmdr ? (g.cmdr.coinMul || 1) : 1);
     for (let i = g.enemies.length - 1; i >= 0; i--) {
       const e = g.enemies[i];
       if (e.burnT > 0) { e.burnT -= dt; e.hp -= e.burn * dt; }
@@ -1399,7 +1925,7 @@
     }
 
     // XP gems & coins
-    const mag = 155 * (1 + 0.6 * (g.build.passives.magnet || 0) + 0.2 * (E.meta.up.magnet || 0));
+    const mag = 155 * (1 + 0.6 * (g.build.passives.magnet || 0) + 0.2 * (E.meta.up.magnet || 0)) * (g.beta && g.cmdr ? (g.cmdr.magMul || 1) : 1);
     for (let i = g.gems.length - 1; i >= 0; i--) {
       const q = g.gems[i], dx = h.x - q.x, dy = hy - q.y, d = Math.hypot(dx, dy);
       if (g.won) q.pull = true;
@@ -1416,17 +1942,23 @@
         if (o.kind === 'fuse') { g.fusions++; g.flash = .4; g.flashCol = 'rgba(200,145,255,1)'; E.sfx('fuse'); E.pop(W / 2, H * .44, 'FUSION: ' + E.TYPES[o.k].name.toUpperCase() + '!', '#f2d6ff', 42); }
         if (o.kind === 'heal') { g.hero.hp = Math.min(g.hero.max, g.hero.hp + 35); }
         g.log.push(Math.round(E.t) + 's L' + g.lvl + ' ' + o.kind + ':' + (o.k || ''));
-      }, { fusionCards: true });
+      }, { fusionCards: true, favTypes: g.beta && g.cmdr ? g.cmdr.favTypes : null });
       if (E.menu) return;
     }
 
-    // enemy orbs
+    // enemy orbs (Beta Mode: Vanguard Tanks intercept enemy orbs ahead of the Lead Rig!)
     for (let i = g.orbs.length - 1; i >= 0; i--) {
       const o = g.orbs[i]; o.x += o.vx * dt; o.y += o.vy * dt;
+      let hit = -1;
+      for (let j = 0; j < g.allies.length; j++) {
+        const a = g.allies[j];
+        if (g.beta && a.kind === 'heli') continue; // flying helicopters dodge ground orbs
+        const ar = g.beta && a.kind === 'tank' ? 25 : 16;
+        if (Math.hypot(o.x - a.x, o.y - a.y) < ar) { hit = j; break; }
+      }
+      if (hit >= 0) { allyHurt(hit, 12 * (1 + g.stage * .38)); g.orbs.splice(i, 1); continue; }
       if (Math.hypot(o.x - h.x, o.y - hy) < V.r + 8) { hurt(12 * V.take); g.orbs.splice(i, 1); continue; }
       if (g.army > 0 && inBox(o.x, o.y, 6)) { armyLoss(2, o.x, o.y); g.orbs.splice(i, 1); continue; }
-      let hit = -1; for (let j = 0; j < g.allies.length; j++) if (Math.hypot(o.x - g.allies[j].x, o.y - g.allies[j].y) < 16) { hit = j; break; }
-      if (hit >= 0) { allyHurt(hit, 12 * (1 + g.stage * .38)); g.orbs.splice(i, 1); continue; }
       if (o.y > H + 20 || o.x < -20 || o.x > W + 20) g.orbs.splice(i, 1);
     }
 
@@ -1507,17 +2039,27 @@
   function dropGems(x, y, n) { for (let i = 0; i < n; i++) G.gems.push({ x: x + E.rr(-10, 10), y: y + E.rr(-10, 10), vx: E.rr(-60, 60), v: 1 }); }
   function hurt(d) {
     const g = G, h = g.hero; if (h.inv > 0 || g.won) return;
-    d *= 1 - 0.25 * (g.build.passives.armor || 0);
+    d *= (1 - 0.25 * (g.build.passives.armor || 0)) * (g.beta && g.cmdr ? (g.cmdr.takeMul || 1) : 1);
     h.hp -= d; h.inv = 0.52; g.flash = .25; g.flashCol = null; g.shake = .2; E.sfx('hurt');
     if (h.hp <= 0) { h.hp = 0; E.endRun(false, 'The hero fell in Stage ' + (g.stage + 1) + ', ' + STAGES[stageIdx()].name); }
   }
   function takeGate(o, gx, gy) {
     const g = G, s = g.st, K = KINDS[o.kind]; const before = statLine();
-    if (o.kind === 'shots') s.shots = Math.max(1, Math.min(capS(), s.shots + o.v));
+    if (K.betaRec) {
+      if (o.v > 0) for (let i = 0; i < o.v; i++) addBetaUnit(K.betaRec);
+      else if (g.allies.length) g.allies.pop();
+    } else if (K.betaFuel) {
+      if (o.v > 0) {
+        g.overclock = Math.max(g.overclock, 3.2);
+        for (const a of g.allies) if (a.kind === 'heli') { a.fuel = a.maxFuel; a.state = 'form'; }
+        if (g.jetWing > 0 || (g.cmdr && g.cmdr.k === 'air')) launchJetSortie(1);
+        E.pop(g.hero.x, heroY() - 96, 'FUEL & AMMO SURGE!', '#ffe875', 22);
+      }
+    } else if (o.kind === 'shots') s.shots = Math.max(1, Math.min(capS(), s.shots + o.v));
     else if (o.kind === 'rate') s.rate = Math.max(1, Math.min(capR(), s.rate * (1 + o.v / 100)));
     else if (o.kind === 'dmg') s.dmg = Math.max(1, Math.min(capD(), s.dmg + o.v));
     else if (o.kind === 'ally') { if (o.v > 0) for (let i = 0; i < o.v; i++) addAlly(); else for (let i = 0; i < -o.v && g.allies.length; i++) g.allies.pop(); }
-    else if (o.kind === 'armyAdd') g.army = Math.min(MAX_ARMY, Math.max(0, g.army + o.v));
+    else if (o.kind === 'armyAdd') g.army = Math.min(MAX_ARMY, Math.max(0, g.army + Math.round(o.v * (g.beta && g.cmdr ? (g.cmdr.rallyMul || 1) : 1))));
     else if (o.kind === 'armyMul') g.army = Math.min(MAX_ARMY, g.army * o.v);
     else if (o.kind === 'pierce') s.pierce = Math.max(0, Math.min(4, s.pierce + o.v));
     else s.dmg = Math.max(1, Math.min(capD(), s.dmg * o.v));
@@ -1543,12 +2085,12 @@
     const evo = g.crates.filter(c => c.evo && want(c.evo) && c.y < hy - 80).sort((a, b) => b.y - a.y)[0];
     if (evo && (!row || row.y < evo.y || hy - row.y > 650)) tx = evo.x;
     else if (row && hy - row.y < 650) {
-      const sx = row.slide ? Math.sin(row.ph * 2.1) * 42 * row.slide : 0;
+      const splitX = splitOf(row);
       if (row.isBreach) {
         const pickL = row.L.broken || (!row.R.broken && row.L.hp <= row.R.hp);
-        tx = pickL ? (W / 2 + sx) * 0.5 : (W / 2 + sx + W) * 0.5;
+        tx = pickL ? splitX * 0.5 : (splitX + W) * 0.5;
       } else {
-        tx = score(row.L) >= score(row.R) ? (W / 2 + sx) * 0.5 : (W / 2 + sx + W) * 0.5;
+        tx = score(row.L) >= score(row.R) ? splitX * 0.5 : (splitX + W) * 0.5;
       }
     } else {
       const tgt = g.crates.filter(c => !c.bar && c.y < hy - 50).sort((a, b) => b.y - a.y)[0] || g.boss || g.enemies.filter(e => e.y < hy - 20 && e.y > 0).sort((a, b) => b.y - a.y)[0];
@@ -1651,6 +2193,32 @@
       blob(x, 11, 9, 6.8, '#8ab058', '#4b6829'); // matte olive helmet
       x.fillStyle = 'rgba(255,250,232,.38)'; x.beginPath(); x.arc(9, 7, 2.2, 0, 7); x.fill();
     });
+    // Cached Beta Mixed-Army silhouettes (Tanks, Rocket Squads, Bikes, Jeeps) for 60fps Zoom-Out Rally!
+    PROPS.miniRocket = mk(24, 24, (x) => {
+      x.fillStyle = 'rgba(42,27,12,.26)'; x.beginPath(); x.ellipse(13, 18, 7, 4, 0, 0, 7); x.fill();
+      x.fillStyle = '#5c4b3a'; x.fillRect(15, 2, 4, 16);
+      x.fillStyle = '#d9543c'; x.beginPath(); x.arc(17, 2, 2.6, 0, 7); x.fill();
+      blob(x, 10, 10, 6.8, '#c96842', '#7d341c');
+    });
+    PROPS.miniTank = mk(34, 38, (x) => {
+      x.fillStyle = 'rgba(42,27,12,.28)'; x.beginPath(); x.ellipse(19, 25, 13, 10, 0, 0, 7); x.fill();
+      x.fillStyle = '#3f4538'; x.beginPath(); x.roundRect(5, 10, 5, 22, 2); x.roundRect(24, 10, 5, 22, 2); x.fill();
+      x.fillStyle = '#6c8744'; x.beginPath(); x.roundRect(8, 11, 18, 20, 5); x.fill();
+      x.fillStyle = '#4e632f'; x.fillRect(15, 2, 4, 14);
+      blob(x, 17, 20, 7, '#89a858', '#526b30');
+    });
+    PROPS.miniBike = mk(20, 26, (x) => {
+      x.fillStyle = 'rgba(42,27,12,.25)'; x.beginPath(); x.ellipse(11, 18, 6, 8, 0, 0, 7); x.fill();
+      x.fillStyle = '#3c362e'; x.fillRect(8, 4, 4, 18);
+      x.fillStyle = '#d99828'; x.beginPath(); x.roundRect(5, 8, 10, 11, 4); x.fill();
+      blob(x, 10, 12, 4.5, '#f0c458', '#9e6816');
+    });
+    PROPS.miniJeep = mk(28, 32, (x) => {
+      x.fillStyle = 'rgba(42,27,12,.26)'; x.beginPath(); x.ellipse(15, 20, 10, 9, 0, 0, 7); x.fill();
+      x.fillStyle = '#3b3732'; x.fillRect(4, 7, 4, 7); x.fillRect(20, 7, 4, 7); x.fillRect(4, 19, 4, 7); x.fillRect(20, 19, 4, 7);
+      x.fillStyle = '#6b9450'; x.beginPath(); x.roundRect(7, 6, 14, 21, 5); x.fill();
+      x.fillStyle = '#c8e0f0'; x.fillRect(9, 10, 10, 4);
+    });
   }
   makePropStamps();
 
@@ -1699,18 +2267,28 @@
     const TG = 192, sc = g.scroll || 0, goff = Math.floor(sc % TG), row0 = Math.floor(sc / TG);
     const verge = SPR['t' + n + '_verge'], ra = SPR['t' + n + '_roada'], rb = SPR['t' + n + '_roadb'];
     const RL = 24, RR = W - 24; // road edges (gameplay uses the full width; the verge is a border)
-    for (let j = 0, y = -TG + goff; y < H + 2; y += TG, j++) {
+    const zoomed = g.beta && g.camZoom < 0.99;
+    const yStart = zoomed ? -TG * 2 + goff : -TG + goff, yEnd = zoomed ? H + TG * 2 : H + 2;
+    for (let j = zoomed ? -1 : 0, y = yStart; y < yEnd; y += TG, j++) {
       const wr = j - row0; // world row index, stable while scrolling
+      if (zoomed) {
+        ctx.drawImage(verge, -TG * 2 + RL + 40, y, TG, TG + 1);
+        ctx.drawImage(verge, RR - 40 + TG, y, TG, TG + 1);
+      }
       ctx.drawImage(verge, -TG + RL + 40, y, TG, TG + 1);
       ctx.drawImage(verge, RR - 40, y, TG, TG + 1);
       for (let i = 0, x = RL; x < RR; x += TG, i++) {
         const h = ((wr * 73856093) ^ (i * 19349663)) >>> 0;
-        ctx.drawImage(h % 3 === 0 ? rb : ra, x, y, Math.min(TG, RR - x) + 1, TG + 1, );
+        const img = h % 3 === 0 ? rb : ra;
+        const dw = Math.min(TG, RR - x);
+        // 9-arg source crop avoids horizontally squishing the 108px right-most road column!
+        const sw = Math.round(img.naturalWidth * (dw / TG));
+        ctx.drawImage(img, 0, 0, sw, img.naturalHeight, x, y, dw + 1, TG + 1);
       }
     }
     // Edges: the lip sits where the road starts (33% into the tile); the right side is mirrored
     const es = edgeStrip(n), ew = TG * es.width / es.height, lip = TG * 0.33;
-    for (let y = -TG + goff; y < H + 2; y += TG) {
+    for (let y = yStart; y < yEnd; y += TG) {
       ctx.drawImage(es, RL - lip, y, ew, TG + 1);
       ctx.save(); ctx.translate(RR + lip, 0); ctx.scale(-1, 1); ctx.drawImage(es, 0, y, ew, TG + 1); ctx.restore();
     }
@@ -1719,7 +2297,7 @@
     ctx.globalAlpha = 1;
     if (n !== 4) { // chalky centre dashes (not on cobbles)
       ctx.fillStyle = 'rgba(255,246,220,.2)';
-      for (let y = -80 + g.stripes; y < H; y += 80) { E.roundRect(W / 2 - 3, y, 6, 32, 3); ctx.fill(); }
+      for (let y = -80 + g.stripes; y < yEnd; y += 80) { E.roundRect(W / 2 - 3, y, 6, 32, 3); ctx.fill(); }
     }
   }
   function drawGround(ctx, g) {
@@ -2289,10 +2867,148 @@
     ctx.restore();
   }
 
+  function drawClayJet(ctx, j) {
+    if (j.t < 0) return;
+    const ang = Math.atan2(j.ey - j.sy, j.ex - j.sx) + Math.PI / 2;
+    // Soft contrails + altitude shadow
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,250,236,.42)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    const dx = j.ex - j.sx, dy = j.ey - j.sy, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, px = -uy, py = ux;
+    for (const s of [-22, 22]) {
+      ctx.beginPath();
+      ctx.moveTo(j.x + px * s - ux * 16, j.y + py * s - uy * 16);
+      ctx.lineTo(j.x + px * s - ux * 115, j.y + py * s - uy * 115);
+      ctx.stroke();
+    }
+    ctx.translate(j.x + 28, j.y + 64); ctx.rotate(ang);
+    ctx.fillStyle = 'rgba(42,27,12,.17)';
+    ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(36, 18); ctx.lineTo(0, 10); ctx.lineTo(-36, 18); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    // Sculpted matte-clay delta-wing Strike Jet
+    ctx.save(); ctx.translate(j.x, j.y); ctx.rotate(ang);
+    // Swept wings
+    ctx.fillStyle = '#4e5d6b';
+    ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(38, 16); ctx.lineTo(34, 24); ctx.lineTo(0, 12); ctx.lineTo(-34, 24); ctx.lineTo(-38, 16); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#6c7e8f';
+    ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(34, 15); ctx.lineTo(0, 8); ctx.lineTo(-34, 15); ctx.closePath(); ctx.fill();
+    // Fuselage + cockpit canopy + star roundels + amber afterburners
+    E.clayRect(-7, -34, 14, 58, 7, '#7e90a1', '#465461', 'rgba(255,252,240,.35)', false);
+    ctx.fillStyle = '#8ce6ff'; ctx.beginPath(); ctx.ellipse(0, -14, 4, 10, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffe875'; ctx.beginPath(); ctx.arc(-4, 26, 4 + Math.sin(E.t * 45), 0, 7); ctx.arc(4, 26, 4 + Math.sin(E.t * 45 + 1), 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  function drawBetaUnit(ctx, a, hy, stepT) {
+    const g = G, h = g.hero;
+    if (a.kind === 'heli') {
+      // Helicopter amber refuel tether + subtle sandy rotor downwash ring on road far below!
+      if (a.state === 'refuel') {
+        ctx.strokeStyle = 'rgba(255,204,76,.88)'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+        ctx.beginPath(); ctx.moveTo(h.x, hy - 10); ctx.lineTo(a.x, a.y + 8); ctx.stroke(); ctx.setLineDash([]);
+      }
+      const bob = Math.sin(E.t * 5.2 + a.x * 0.04) * 4;
+      const rf = (E.t * 1.3 + a.x * 0.01) % 1;
+      ctx.strokeStyle = 'rgba(245,232,198,' + ((1 - rf) * 0.22).toFixed(3) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(a.x + 14, a.y + 44, 12 + rf * 24, 5 + rf * 10, 0, 0, 7); ctx.stroke();
+      const asq = a.hitT > 0 ? 1.12 : 1;
+      ctx.save(); ctx.translate(a.x, a.y);
+      clayShadow(ctx, 0, 6, 26, 11, true);
+      ctx.translate(0, bob); ctx.rotate(a.bank || 0); ctx.scale(asq, 2 - asq);
+      const hk = sprOk('heli_n_body') ? 'heli_n_body' : 'heli_n';
+      if (sprOk(hk)) spr(ctx, hk, 0, 0, 76);
+      ctx.save(); ctx.translate(0, -22.5); rotorBlur(ctx, 36, false); ctx.restore();
+      ctx.restore();
+      // HP + Fuel bars + REFUEL badge
+      const by = 26 + bob * 0.4;
+      ctx.fillStyle = 'rgba(42,27,12,.48)'; E.roundRect(a.x - 16, a.y + by, 32, 4.5, 2); ctx.fill();
+      ctx.fillStyle = a.hp / a.max > .35 ? '#75c458' : '#e05a48'; E.roundRect(a.x - 16, a.y + by, 32 * Math.max(0, a.hp / a.max), 4.5, 2); ctx.fill();
+      if (a.maxFuel > 0) {
+        const ff = Math.max(0, a.fuel / a.maxFuel);
+        ctx.fillStyle = 'rgba(42,27,12,.52)'; E.roundRect(a.x - 16, a.y + by + 6, 32, 4, 2); ctx.fill();
+        ctx.fillStyle = a.state === 'refuel' ? '#ffd058' : ff < 0.28 ? '#ff8a42' : '#7ad8ff';
+        E.roundRect(a.x - 16, a.y + by + 6, 32 * ff, 4, 2); ctx.fill();
+        if (a.state === 'refuel') E.textOutline('REFUEL', a.x, a.y - 38 + bob, 11, '#ffe47a', '#5a3608');
+      }
+      return;
+    }
+
+    // Ground squad figurine: sculpted contact plinth + distinct toy-box scale + velocity banking + per-shot recoil!
+    const arch = E.ARCHETYPES[a.kind] || E.ARCHETYPES.rifle;
+    const plinthR = a.kind === 'tank' ? 26 : a.kind === 'jeep' ? 22 : a.kind === 'bike' ? 18 : 14;
+    ctx.fillStyle = 'rgba(42,27,12,.14)';
+    ctx.beginPath(); ctx.ellipse(a.x + 3, a.y + (a.kind === 'tank' ? 18 : 13), plinthR, plinthR * 0.48, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = arch.col; ctx.globalAlpha = 0.42; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(a.x, a.y + (a.kind === 'tank' ? 15 : 11), plinthR * 0.85, plinthR * 0.4, 0, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    const asq = a.hitT > 0 ? 1.12 : 1;
+    const rec = (a.rec || 0) * 0.7;
+    ctx.save(); ctx.translate(a.x, a.y); ctx.scale(asq, 2 - asq);
+    if (a.kind === 'tank') drawHero(ctx, 0, 0, 0.78, 3, 3, a.turAng, a.bank || 0, rec * 0.4, rec);
+    else if (a.kind === 'jeep') drawHero(ctx, 0, 0, 0.72, 1, 2, a.turAng, a.bank || 0, rec * 0.5, 0);
+    else if (a.kind === 'bike') drawHero(ctx, 0, 0, 0.68, 1, 1, a.turAng, a.bank || 0, rec * 0.5, 0);
+    else if (a.kind === 'rocket') drawHero(ctx, 0, 0, 0.68, 4, 0, a.turAng, a.bank || 0, rec * 0.6, 0);
+    else drawHero(ctx, 0, 0, 0.64, 1, 0, a.turAng, a.bank || 0, rec * 0.5, 0);
+    ctx.restore();
+
+    // Compact HP bar tucked below plinth
+    const by = a.kind === 'tank' ? 32 : a.kind === 'jeep' ? 26 : 20;
+    ctx.fillStyle = 'rgba(42,27,12,.45)'; E.roundRect(a.x - 14, a.y + by, 28, 4.5, 2); ctx.fill();
+    ctx.fillStyle = a.hp / a.max > .35 ? '#75c458' : '#e05a48'; E.roundRect(a.x - 14, a.y + by, 28 * Math.max(0, a.hp / a.max), 4.5, 2); ctx.fill();
+  }
+  function drawBetaSquadAndHero(ctx, hy, stepT) {
+    const g = G, h = g.hero;
+    // 1. Support Jeep field repair rings on the ground
+    for (const rp of g.repairPulses) {
+      const f = rp.t / 0.55;
+      ctx.strokeStyle = 'rgba(118,224,122,' + (0.7 * (1 - f)).toFixed(3) + ')';
+      ctx.lineWidth = 4 - f * 2;
+      ctx.beginPath(); ctx.arc(rp.x, rp.y, 18 + f * 96, 0, 7); ctx.stroke();
+    }
+    // 2. Ground layer: true 2.5D painter's-order Y-sort across Lead Rig (when ground) + all ground squad units!
+    const ground = [];
+    if (g.veh < 4) ground.push({ y: hy, hero: true });
+    for (const a of g.allies) if (a.kind !== 'heli') ground.push({ y: a.y, a });
+    ground.sort((p, q) => p.y - q.y);
+    for (const item of ground) {
+      if (item.hero) {
+        if (g.overclock > 0) {
+          ctx.strokeStyle = 'rgba(255,224,84,.65)'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(h.x, hy, VEH[g.veh].r + 14 + Math.sin(E.t * 16) * 3, 0, 7); ctx.stroke();
+        }
+        drawHero(ctx, h.x, hy, 1, g.gun, g.veh, h.turAng, h.tilt, h.recoil, h.turRec);
+      } else {
+        drawBetaUnit(ctx, item.a, hy, stepT);
+      }
+    }
+    // 3. Air layer: always hovers cleanly ABOVE all ground figurines!
+    const air = [];
+    if (g.veh === 4) air.push({ y: hy, hero: true });
+    for (const a of g.allies) if (a.kind === 'heli') air.push({ y: a.y, a });
+    air.sort((p, q) => p.y - q.y);
+    for (const item of air) {
+      if (item.hero) {
+        if (g.overclock > 0) {
+          ctx.strokeStyle = 'rgba(255,224,84,.65)'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(h.x, hy, VEH[g.veh].r + 14 + Math.sin(E.t * 16) * 3, 0, 7); ctx.stroke();
+        }
+        drawHero(ctx, h.x, hy, 1, g.gun, g.veh, h.turAng, h.tilt, h.recoil, h.turRec);
+      } else {
+        drawBetaUnit(ctx, item.a, hy, stepT);
+      }
+    }
+  }
+
   function draw(ctx) {
     const g = G; H = E.H; const hy = heroY(), h = g.hero;
     const stepT = Math.floor(E.t * 12) / 12;
     ctx.save();
+    if (g.beta && g.camZoom && g.camZoom < 0.998) {
+      // Smooth Stage 4 Mixed-Army Rally Zoom-Out around the battlefield focal point!
+      ctx.translate(W / 2, H * 0.56);
+      ctx.scale(g.camZoom, g.camZoom);
+      ctx.translate(-W / 2, -H * 0.56);
+    }
     if (g.shake > 0) ctx.translate(E.rr(-5, 5) * g.shake * 4, E.rr(-5, 5) * g.shake * 4);
 
     // 1. Ground + malleable clay decals + sculpted roadside props
@@ -2625,30 +3341,40 @@
       ctx.fillStyle = '#ffe588'; ctx.beginPath(); ctx.arc(o.x - 3, o.y - 3, 2.6, 0, 7); ctx.fill();
     }
 
-    // 10. Hero, squad, & cached mini clay-soldier army stamps!
+    // 10. Hero, squad, & cached mini clay-soldier / mixed-army stamps!
     ctx.globalAlpha = h.inv > 0 && Math.floor(h.inv * 20) % 2 ? .52 : 1;
     if (g.dots.length) {
-      const mini = PROPS.mini;
       for (const d of g.dots) {
         const by = Math.sin(stepT * 10 + d.ph) * 2;
-        ctx.drawImage(mini, d.x - 11, d.y - 12 + by);
+        if (d.role === 'tank' && PROPS.miniTank) ctx.drawImage(PROPS.miniTank, d.x - 17, d.y - 19 + by * 0.4);
+        else if (d.role === 'rocket' && PROPS.miniRocket) ctx.drawImage(PROPS.miniRocket, d.x - 12, d.y - 12 + by);
+        else if (d.role === 'bike' && PROPS.miniBike) ctx.drawImage(PROPS.miniBike, d.x - 10, d.y - 13 + by);
+        else if (d.role === 'jeep' && PROPS.miniJeep) ctx.drawImage(PROPS.miniJeep, d.x - 14, d.y - 16 + by * 0.6);
+        else ctx.drawImage(PROPS.mini, d.x - 11, d.y - 12 + by);
       }
     }
-    if (g.overclock > 0) {
-      ctx.strokeStyle = 'rgba(255,224,84,.65)'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(h.x, hy, VEH[g.veh].r + 14 + Math.sin(E.t * 16) * 3, 0, 7); ctx.stroke();
+    if (g.beta) {
+      drawBetaSquadAndHero(ctx, hy, stepT);
+      if (g.army > 0 && g.box) E.textOutline('ARMY ' + Math.round(g.army), (g.box.x0 + g.box.x1) / 2, g.box.y0 - 38, 30, '#fffef4', '#384c20');
+    } else {
+      if (g.overclock > 0) {
+        ctx.strokeStyle = 'rgba(255,224,84,.65)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(h.x, hy, VEH[g.veh].r + 14 + Math.sin(E.t * 16) * 3, 0, 7); ctx.stroke();
+      }
+      drawHero(ctx, h.x, hy, 1, g.gun, g.veh, h.turAng, h.tilt, h.recoil, h.turRec);
+      if (g.army > 0 && g.box) E.textOutline(Math.round(g.army) + '', (g.box.x0 + g.box.x1) / 2, g.box.y0 - 44, 34, '#fffef4', '#384c20');
+      const T = TEAM[g.team];
+      for (const a of g.allies) {
+        ctx.fillStyle = 'rgba(42,27,12,.45)'; E.roundRect(a.x - 13, a.y + 15, 26, 5, 2.5); ctx.fill();
+        ctx.fillStyle = a.hp / a.max > .35 ? '#75c458' : '#e05a48'; E.roundRect(a.x - 13, a.y + 15, 26 * Math.max(0, a.hp / a.max), 5, 2.5); ctx.fill();
+        const asq = a.hitT > 0 ? 1.12 : 1;
+        ctx.save(); ctx.translate(a.x, a.y); ctx.scale(asq, 2 - asq);
+        drawHero(ctx, 0, 0, .55, T.gun, T.veh, h.turAng, h.tilt * 0.7);
+        ctx.restore();
+      }
     }
-    drawHero(ctx, h.x, hy, 1, g.gun, g.veh, h.turAng, h.tilt, h.recoil, h.turRec);
-    if (g.army > 0 && g.box) E.textOutline(Math.round(g.army) + '', (g.box.x0 + g.box.x1) / 2, g.box.y0 - 44, 34, '#fffef4', '#384c20');
-    const T = TEAM[g.team];
-    for (const a of g.allies) {
-      ctx.fillStyle = 'rgba(42,27,12,.45)'; E.roundRect(a.x - 13, a.y + 15, 26, 5, 2.5); ctx.fill();
-      ctx.fillStyle = a.hp / a.max > .35 ? '#75c458' : '#e05a48'; E.roundRect(a.x - 13, a.y + 15, 26 * Math.max(0, a.hp / a.max), 5, 2.5); ctx.fill();
-      const asq = a.hitT > 0 ? 1.12 : 1;
-      ctx.save(); ctx.translate(a.x, a.y); ctx.scale(asq, 2 - asq);
-      drawHero(ctx, 0, 0, .55, T.gun, T.veh, h.turAng, h.tilt * 0.7);
-      ctx.restore();
-    }
+    // Beta Mode: High-speed Clay Strike Jet Sorties streaking overhead!
+    if (g.beta && g.jets.length) for (const j of g.jets) drawClayJet(ctx, j);
     for (const sh of g.shells) {
       if (sh.t < 0) continue;
       const f = sh.t / sh.life, sx = sh.x + (sh.tx - sh.x) * f, sy = sh.y + (sh.ty - sh.y) * f - Math.sin(f * Math.PI) * (sh.big ? 95 : 64);
@@ -2816,11 +3542,12 @@
     E.text(bs ? bs.name + ' · 🛡-' + Math.round((bs.specRes || 0) * 100) + '%' : 'BOSS ' + Math.max(0, Math.ceil(MARCH - g.sT)) + 's', left + bw - 14, top + 40, 10, bs && bs.resT > 0 ? '#d8eeff' : '#4a2c14', 'right', 900);
 
     // 4 compact clay stat chips
+    const slotTxt = g.beta ? (+rosterUsed().toFixed(1)) + '/' + g.rosterCap : g.allies.length + '/' + capT();
     const chips = [
       ['DMG', Math.round(g.st.dmg) + '/' + capD(), capOf('dmg')],
       ['RATE', g.st.rate.toFixed(1) + '/' + capR(), capOf('rate')],
       ['SHOTS', g.st.shots + '/' + capS(), capOf('shots')],
-      [g.army > 0 ? 'ARMY' : 'TEAM', g.army > 0 ? Math.round(g.army) : g.allies.length + '/' + capT(), g.army === 0 && capOf('ally')],
+      [g.army > 0 ? 'ARMY' : g.beta ? 'SLOTS' : 'TEAM', g.army > 0 ? Math.round(g.army) : slotTxt, g.army === 0 && capOf('ally')],
     ];
     let x = left; const cw = (bw - 18) / 4;
     for (const [k, v, capped] of chips) {
@@ -2834,16 +3561,25 @@
     const y3 = top + 104;
     ctx.fillStyle = 'rgba(42,27,12,.45)'; E.roundRect(left, y3, bw, 14, 6); ctx.fill();
     ctx.fillStyle = '#73b848'; E.roundRect(left, y3, bw * Math.min(1, g.xp / g.next), 14, 6); ctx.fill();
-    E.text('Lv ' + g.lvl + ' · ' + GUNS[g.gun].name + ' · ' + VEH[g.veh].name + (g.streak >= 2 ? ' · 🔥' + g.streak : ''), left + 8, y3 + 7, 10, '#fffdf5', 'left', 900);
+    const betaTag = g.beta && g.cmdr ? '★ ' + g.cmdr.short + ' · ' : '';
+    E.text(betaTag + 'Lv ' + g.lvl + ' · ' + GUNS[g.gun].name + ' · ' + VEH[g.veh].name + (g.streak >= 2 ? ' · 🔥' + g.streak : ''), left + 8, y3 + 7, 10, '#fffdf5', 'left', 900);
     E.text('DPS ' + Math.round(dps()), left + bw - 8, y3 + 7, 10, '#ffe875', 'right', 900);
 
-    // Active element badges
+    // Active element badges (+ Beta evolution branch tags!)
     let bx = left;
     for (const k in g.build.types) {
       const lv = g.build.types[k];
       E.clayRect(bx, y3 + 18, 72, 18, 6, E.TYPES[k].col, 'rgba(0,0,0,.22)', null, false);
       E.text(E.TYPES[k].name + ' ' + '★'.repeat(lv), bx + 36, y3 + 27, 10, '#2a1d10', 'center', 900);
       bx += 76;
+    }
+    if (g.beta) {
+      for (const bk in g.branches) {
+        const br = BETA_BRANCHES[bk]; if (!br) continue;
+        E.clayRect(bx, y3 + 18, 68, 18, 6, br.col, 'rgba(0,0,0,.25)', null, false);
+        E.text(bk.toUpperCase(), bx + 34, y3 + 27, 9.5, '#2a1d10', 'center', 900);
+        bx += 72;
+      }
     }
 
     // Tactile Command Strike thumb button (label matches equipped Toy Box strike!)
@@ -2862,5 +3598,7 @@
   E.test.game = () => G;
   E.test.spawn = (k, x, y, extra) => spawnEnemy(k, x, y, extra);
   E.test.boss = k => { G.stage = k; G.enemies.length = 0; spawnBoss(); G.boss.y = G.boss.ty; };
+  E.test.rally = () => { G.stage = 3; evolve('army'); };
+  E.test.branch = t => openBranchEvo(t || 2);
   E.boot(game);
 })();
