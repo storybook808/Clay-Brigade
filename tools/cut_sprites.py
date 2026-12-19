@@ -28,6 +28,15 @@ SHEETS = [
     ('mlrs.jpg', 2, 2, [(2, 'mlrs_fire'), (3, 'mlrs_34')], 155, {}),
     ('bomber.jpg', 2, 2, [(0, 'bomber_n'), (2, 'bomber_fire'), (3, 'bomber_34')], 175, {}),
     ('mortar.jpg', 2, 2, [(1, 'mortar_fire'), (2, 'mortar_nest'), (3, 'mortar_34')], 145, {}),
+    # batch 3 (Dec 19): bosses with damage stages, APC, red helicopter with separate rotor, barricades, red gun soldiers
+    ('boss_bunker.png', 2, 2, [(0, 'bunker_0'), (1, 'bunker_1'), (2, 'bunker_2')], 260, {}),
+    ('boss_gunship.png', 2, 2, [(0, 'gunship_0'), (1, 'gunship_1'), (2, 'gunship_2')], 260, {}),
+    ('boss_tank.png', 2, 2, [(0, 'htank_0'), (1, 'htank_1'), (2, 'htank_2')], 240, {}),
+    ('boss_fortress.png', 2, 2, [(0, 'fort_0'), (1, 'fort_1'), (2, 'fort_2')], 220, {}),
+    ('enemy_apc.png', 2, 2, [(0, 'apc_0'), (1, 'apc_1')], 130, {}),
+    ('enemy_heli.png', 2, 2, [(0, 'eheli_body'), (1, 'eheli_rotor')], 130, {}),
+    ('barricades.png', 2, 2, [(0, 'barr_0'), (1, 'barr_1'), (3, 'sandwall')], 90, {}),
+    ('soldier_guns_red.png', 2, 2, [(0, 'rmini'), (1, 'rplasma'), (2, 'rrocket')], 110, {}),
     ('tiles.jpg', 2, 2, [(0, 'tile_road'), (1, 'tile_grass'), (2, 'tile_edge'), (3, 'tile_dirt')], 256, {'tile': True}),
 ]
 
