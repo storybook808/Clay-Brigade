@@ -628,12 +628,14 @@
       { label: 'Evolve ride now', sub: 'Raises shots & team ceiling + HP', cost: 56, ok: () => g.veh < 4, buy: () => evolve('veh') },
       { label: 'Evolve team now', sub: 'Tougher squad with more shots', cost: 50, ok: () => g.team < 4 && g.allies.length > 0, buy: () => evolve('team') },
     ].filter(o => o.ok());
-    for (const o of pool) o.cost = Math.round(o.cost * (1 + Math.min(4, g.stage) * 0.45));
+    // Prices follow coin income (~2x per stage): roughly one good pick per stop, a second needs saving (Dec 19 rebalance)
+    const priceMul = 1.8 * Math.pow(2.1, Math.min(4, g.stage));
+    for (const o of pool) o.cost = Math.round(o.cost * priceMul);
     const out = [];
     const relPool = RELICS.filter(r => !g.relics[r.k]);
     if (relPool.length) {
       const r = E.pick(relPool);
-      out.push({ label: r.label, sub: r.sub, cost: Math.round((r.cost + 14) * (1 + Math.min(3, g.stage) * 0.32)), col: r.col, buy: () => { g.relics[r.k] = true; } });
+      out.push({ label: r.label, sub: r.sub, cost: Math.round((r.cost + 14) * 1.7 * Math.pow(2.1, Math.min(4, g.stage))), col: r.col, buy: () => { g.relics[r.k] = true; } });
     }
     while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(E.rnd() * pool.length), 1)[0]);
     return out;
@@ -644,10 +646,10 @@
       for (const o of offers.slice().sort((a, b) => b.cost - a.cost)) if (g.shopBuys > 0 && g.coins >= o.cost) { g.coins -= o.cost; g.shopBuys--; o.buy(); g.log.push('shop ' + o.label); }
       nextStage(); return;
     }
-    const rerollCost = 12, capped = g.shopBuys <= 0;
+    const rerollCost = Math.round(15 * Math.pow(1.8, Math.min(4, g.stage))), capped = g.shopBuys <= 0;
     const items = offers.map((o, i) => ({
       label: o.label + '   ● ' + o.cost,
-      sub: capped ? 'Supply limit reached (2/2 bought)' : g.coins >= o.cost ? o.sub : 'Need ' + (o.cost - g.coins) + ' more coins',
+      sub: capped ? 'Supply limit reached' : g.coins >= o.cost ? o.sub : 'Need ' + (o.cost - g.coins) + ' more coins',
       col: capped ? '#9c927d' : (o.col || (g.coins >= o.cost ? '#e5b43c' : '#9c927d')),
       disabled: capped || g.coins < o.cost,
       act: () => { g.coins -= o.cost; g.shopBuys--; o.buy(); E.sfx('gateGood'); offers.splice(i, 1); openShop(offers); },

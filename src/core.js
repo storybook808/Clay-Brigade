@@ -514,7 +514,7 @@ const E = (() => {
   function menuTap(x, y) {
     const m = E.menu; if (!m) return;
     const b = hitBtn(x, y);
-    if (b) { E.sfx('pick'); b.onUp && b.onUp(); return; }
+    if (b) { if (b.id !== 'secret') E.sfx('pick'); b.onUp && b.onUp(); return; }
     m.rects.forEach((r, i) => { if (x > r.x - 6 && x < r.x + r.w + 6 && y > r.y - 6 && y < r.y + r.h + 6) { m.sel = i; menuActivate(i, E.input.mode === 'touch'); } });
   }
   function menuKeys() {
@@ -525,6 +525,7 @@ const E = (() => {
     if (E.keyPressed('Enter') | E.keyPressed('Space') | E.keyPressed('Pad0')) menuActivate(m.sel, false);
     for (let i = 0; i < n; i++) if (E.keyPressed('Digit' + (i + 1))) menuActivate(i, false);
     for (let i = 0; i < n; i++) { const k = m.items[i].key; if (k && E.keyPressed('Key' + k)) menuActivate(i, false); }
+    if (m.secret && m.secretKey && E.keyPressed(m.secretKey)) { const f = m.secret; E.closeMenu(); f(); return; }
     if (m.back && (E.keyPressed('Escape') | E.keyPressed('KeyX') | E.keyPressed('Pad1') | E.keyPressed('Pad9'))) { const b = m.back; E.closeMenu(); b(); }
   }
   function drawMenu() {
@@ -536,6 +537,7 @@ const E = (() => {
     const topY = m.rects.length ? m.rects[0].y : H * 0.46;
     if (m.title) E.textOutline(m.title, W / 2, topY - (m.sub ? 86 : 48), 38, m.titleCol || '#fff6de', '#3b2816');
     if (m.sub) E.wrap(m.sub, W / 2, topY - 38, W - 44, 21, 17, '#f3e5c8');
+    if (m.secret) E.buttons.push({ id: 'secret', x: 40, y: topY - 56, w: W - 80, h: 36, onUp: m.secret });  // hidden: tap the subtitle
     m.items.forEach((it, i) => {
       const r = m.rects[i], sel = (i === m.sel && E.input.mode !== 'touch') || m.armed === i;
       if (it.heroBtn || (m.big && i === 0)) {
@@ -801,6 +803,28 @@ const E = (() => {
   }
   E.pullUpdate = pullUpdate;
 
+  // Easter egg for testing: tap the build line in Settings 5 times (or press J 5 times) -> unlock everything.
+  let secretTaps = 0, secretT = 0;
+  function secretTap(backFn) {
+    const now = performance.now();
+    secretTaps = now - secretT < 1500 ? secretTaps + 1 : 1; secretT = now;
+    if (secretTaps >= 5) { secretTaps = 0; confirmUnlockAll(backFn); }
+    else { if (secretTaps >= 3) E.sfx('move'); openSettings(backFn); }
+  }
+  function confirmUnlockAll(backFn) {
+    E.openMenu({ title: 'Unlock everything?', titleCol: '#ffe875', sub: 'Testing cheat: maxes upgrades, unlocks all strikes, difficulties, kits, Endless and intel, +5000 coins.', top: Math.max(E.safeTop + 230, H * 0.32), back: () => openSettings(backFn), items: [
+      { label: 'Cancel', key: 'K', tone: 'olive', act: () => openSettings(backFn) },
+      { label: 'Unlock everything', key: 'Y', col: '#e5b43c', act: () => {
+        const m = E.meta;
+        E.META_UPS.forEach(u => { m.up[u.k] = u.max; });
+        m.strikes = E.STRIKES.map(x => x.k);
+        m.diffClears = { recruit: Math.max(1, m.diffClears.recruit || 0), veteran: Math.max(1, m.diffClears.veteran || 0), commander: Math.max(1, m.diffClears.commander || 0), general: Math.max(1, m.diffClears.general || 0) };
+        m.clears = Math.max(1, m.clears); m.bestStage = 4; m.endlessUnlocked = true;
+        m.seen = E.FOES.map(f => f.k); m.bossSeen = [0, 1, 2, 3];
+        m.bank += 5000; E.saveMeta(); E.sfx('win'); showLaunch();
+      } },
+    ] });
+  }
   function openSettings(backFn) {
     const stickLabels = { floating: 'Floating', 'fixed-left': 'Fixed left', 'fixed-right': 'Fixed right', off: 'Off' };
     const order = ['floating', 'fixed-left', 'fixed-right', 'off'];
@@ -819,11 +843,12 @@ const E = (() => {
         { label: 'Back', key: 'X', tone: 'olive', act: backFn },
       ],
       itemH: 56, gap: 8, top: Math.max(E.safeTop + 140, H * 0.19),
+      secret: () => secretTap(backFn), secretKey: 'KeyJ',
     });
   }
   E.openSettings = openSettings;
   function confirmReset(backFn) {
-    E.openMenu({ title: 'Reset all progress?', sub: 'Coins, upgrades, strikes, medals and Field Guide intel are wiped. Settings stay. This cannot be undone.', back: () => openSettings(backFn), items: [
+    E.openMenu({ title: 'Reset all progress?', sub: 'Coins, upgrades, strikes, medals and Field Guide intel are wiped. Settings stay. This cannot be undone.', top: Math.max(E.safeTop + 230, H * 0.32), back: () => openSettings(backFn), items: [
       { label: 'Keep my progress', key: 'K', tone: 'olive', act: () => openSettings(backFn) },
       { label: 'Yes, reset everything', key: 'Y', tone: 'rust', act: () => { E.meta = META_DEF(); E.saveMeta(); E.sfx('lose'); showLaunch(); } },
     ] });
