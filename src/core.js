@@ -31,7 +31,6 @@ const E = (() => {
     endlessUnlocked: false, mode: 'campaign',
     beta: false,          // false = Classic Mode, true = Beta: Doctrine & Roster
     cmdr: 'armor',        // armor | infantry | recon | air
-    ratio: 'balanced',    // balanced | armor | recon | air
     armory: { rifle: 0, rocket: 0, tank: 0, bike: 0, jeep: 0, heli: 0, jet: 0 },
     stats: { kills: 0, gates: 0, evos: 0, bosses: 0, runs: 0 }, // lifetime totals (Missions)
     missions: [0, 0, 0], // current step in each mission track
@@ -45,7 +44,6 @@ const E = (() => {
       E.meta.armory = Object.assign({ rifle: 0, rocket: 0, tank: 0, bike: 0, jeep: 0, heli: 0, jet: 0 }, raw.armory || {});
       if (typeof E.meta.beta !== 'boolean') E.meta.beta = false;
       if (!['armor', 'infantry', 'recon', 'air'].includes(E.meta.cmdr)) E.meta.cmdr = 'armor';
-      if (!['balanced', 'armor', 'recon', 'air'].includes(E.meta.ratio)) E.meta.ratio = 'balanced';
       E.meta.diffClears = Object.assign({ recruit: 0, veteran: 0, commander: 0, general: 0 }, raw.diffClears || {});
       if (!Array.isArray(E.meta.seen)) E.meta.seen = [];
       if (!E.meta.kills || typeof E.meta.kills !== 'object' || Array.isArray(E.meta.kills)) E.meta.kills = {};
@@ -128,29 +126,29 @@ const E = (() => {
     const im = UI_SPR[k];
     return (im.complete && im.naturalWidth > 0) ? im : null;
   };
-  // Permanent Toy Box upgrades. costs[i] = price of rank i+1 (rebalanced Dec 19: a full Recruit win banks ~300).
+  // Permanent Toy Box / Character upgrades. costs[i] = price of rank i+1 (rebalanced Dec 19: a full Recruit win banks ~300).
   E.META_UPS = [
-    { k: 'dmg',    name: 'Boot Camp',     desc: '+10% start damage',        costs: [40, 70, 110, 170, 250] },
-    { k: 'hp',     name: 'Thick Clay',    desc: '+12 max HP',               costs: [35, 60, 95, 150, 220] },
-    { k: 'rate',   name: 'Drill Yard',    desc: '+5% start fire rate',      costs: [40, 70, 110, 170, 250] },
-    { k: 'gate',   name: 'Clay Wax',      desc: 'Gates charge +10% faster', costs: [30, 55, 90, 140, 210] },
-    { k: 'magnet', name: 'Magnet Boots',  desc: '+20% pull, +6% coins',     costs: [30, 55, 90, 140, 210] },
-    { k: 'strike', name: 'Signal Flare',  desc: 'Strike charges +8% faster', costs: [45, 80, 125, 190, 280] },
-    { k: 'ally',   name: 'Recruit Tent',  desc: '+1 starting squadmate',    costs: [120, 260] },
-    { k: 'medic',  name: 'Field Medic',   desc: 'Heal 15% after each stage', costs: [60, 120, 200] },
-    { k: 'supply', name: 'Supply Line',   desc: '+1 Supply Stop pick',      costs: [150, 320] },
+    { k: 'dmg',    name: 'Boot Camp',     icon: 'mini_0',    col: '#c95c3c', desc: 'Boosts Lead Rig base shot damage',        stat: lv => '+' + (lv * 10) + '% start DMG',   costs: [40, 70, 110, 170, 250] },
+    { k: 'hp',     name: 'Thick Clay',    icon: 'shield_0',  col: '#6b8540', desc: 'Adds extra starting HP to Lead Rig',      stat: lv => '+' + (lv * 12) + ' max HP',      costs: [35, 60, 95, 150, 220] },
+    { k: 'rate',   name: 'Drill Yard',    icon: 'plasma_0',  col: '#d99828', desc: 'Increases Lead Rig starting fire rate',   stat: lv => '+' + (lv * 5) + '% fire rate',    costs: [40, 70, 110, 170, 250] },
+    { k: 'gate',   name: 'Clay Wax',      icon: 'gate_blue', col: '#3d8ed9', desc: 'Flip math & roster gates faster',         stat: lv => '+' + (lv * 10) + '% gate charge', costs: [30, 55, 90, 140, 210] },
+    { k: 'magnet', name: 'Magnet Boots',  icon: 'coin',      col: '#e5b43c', desc: 'Wider loot pull & extra coin payout',     stat: lv => '+' + (lv * 20) + '% pull · +' + (lv * 6) + '% coins', costs: [30, 55, 90, 140, 210] },
+    { k: 'strike', name: 'Signal Flare',  icon: 'mortar_34', col: '#c84b3a', desc: 'Charges Command Strikes faster',          stat: lv => '+' + (lv * 8) + '% strike charge',costs: [45, 80, 125, 190, 280] },
+    { k: 'ally',   name: 'Recruit Tent',  icon: 'smg_0',     col: '#7a9a4a', desc: 'More squad slots & starting troops',      stat: lv => '+' + lv + ' squad cap',           costs: [120, 260] },
+    { k: 'medic',  name: 'Field Medic',   icon: 'jeep_n',    col: '#5aa864', desc: 'Auto-heals Lead Rig between stages',      stat: lv => (lv * 15) + '% stage heal',        costs: [60, 120, 200] },
+    { k: 'supply', name: 'Supply Line',   icon: 'crate_evo', col: '#8a5cc4', desc: 'Extra buys at every Supply Stop',         stat: lv => '+' + lv + ' shop pick' + (lv === 1 ? '' : 's'), costs: [150, 320] },
   ];
   E.META_UPS.forEach(u => { u.max = u.costs.length; });
 
-  // ---------- Beta Mode: Doctrine & Roster (Commanders, 7 Unit Archetypes, Armory Investments, Roster Ratios) ----------
+  // ---------- Beta Mode: Doctrine & Roster (Commanders, 7 Unit Archetypes, Armory Investments) ----------
   E.ARCHETYPES = {
-    rifle:  { k: 'rifle',  name: 'Rifle Squad',    short: 'RIFLE',  icon: 'smg_0',      col: '#7a9a4a', slot: 1,   hp: 52,  dmg: 10,  rate: 3.0, costs: [30, 55, 95, 150, 220],  desc: 'Lane DPS & +35% gate charge' },
-    rocket: { k: 'rocket', name: 'Rocket Squad',   short: 'ROCKET', icon: 'rocket_0',   col: '#c95c3c', slot: 1,   hp: 40,  dmg: 28,  rate: 0.95,costs: [35, 65, 110, 175, 250], desc: 'Anti-armor & boss splash volleys' },
-    tank:   { k: 'tank',   name: 'Clay Tank',      short: 'TANK',   icon: 'tank_n',     col: '#6b8540', slot: 2,   hp: 190, dmg: 38,  rate: 0.85,costs: [45, 80, 130, 200, 290], desc: 'Frontline armor & heavy AOE shells' },
-    bike:   { k: 'bike',   name: 'Recon Bike',     short: 'BIKE',   icon: 'bike_n',     col: '#d99828', slot: 1,   hp: 46,  dmg: 14,  rate: 2.8, costs: [35, 60, 100, 160, 235], desc: 'Peels off to hunt foes & scoop loot' },
-    jeep:   { k: 'jeep',   name: 'Support Jeep',   short: 'JEEP',   icon: 'jeep_n',     col: '#5aa864', slot: 1.5, hp: 115, dmg: 16,  rate: 2.3, costs: [40, 70, 115, 180, 260], desc: 'Skirmisher + periodic field repair' },
-    heli:   { k: 'heli',   name: 'Attack Heli',    short: 'HELI',   icon: 'heli_s',     col: '#3d8ed9', slot: 2,   hp: 135, dmg: 20,  rate: 3.2, costs: [50, 90, 145, 220, 320], desc: 'Dual guns + rockets · refuel cycle' },
-    jet:    { k: 'jet',    name: 'Strike Jet',     short: 'JET',    icon: 'bomber_34',  col: '#8a5cc4', slot: 0,   hp: 999, dmg: 52,  rate: 1.0, costs: [60, 105, 165, 245, 350],desc: 'High-speed strafe & missile sorties' },
+    rifle:  { k: 'rifle',  name: 'Rifle Squad',    short: 'RIFLE',  icon: 'smg_0',      col: '#7a9a4a', slot: 1,   hp: 52,  dmg: 10,  rate: 3.0, pierce: 1, pierceAt3: 2, costs: [30, 55, 95, 150, 220],  desc: 'Piercing lane DPS & +35% gate charge (Pierce 2 at Lv 3)' },
+    rocket: { k: 'rocket', name: 'Rocket Squad',   short: 'ROCKET', icon: 'rocket_0',   col: '#c95c3c', slot: 1,   hp: 40,  dmg: 28,  rate: 0.95,pierce: 0, costs: [35, 65, 110, 175, 250], desc: 'Splash anti-armor & boss volleys (+35% vs heavy)' },
+    tank:   { k: 'tank',   name: 'Clay Tank',      short: 'TANK',   icon: 'tank_n',     col: '#6b8540', slot: 2,   hp: 190, dmg: 38,  rate: 0.85,pierce: 2, costs: [45, 80, 130, 200, 290], desc: 'Blocks orbs (-40% dmg) & fires heavy AOE shells' },
+    bike:   { k: 'bike',   name: 'Recon Bike',     short: 'BIKE',   icon: 'bike_n',     col: '#d99828', slot: 1,   hp: 46,  dmg: 14,  rate: 2.8, pierce: 0, costs: [35, 60, 100, 160, 235], desc: 'Hunts priority specials & scoops coins/XP' },
+    jeep:   { k: 'jeep',   name: 'Support Jeep',   short: 'JEEP',   icon: 'jeep_n',     col: '#5aa864', slot: 1.5, hp: 115, dmg: 16,  rate: 2.3, pierce: 1, costs: [40, 70, 115, 180, 260], desc: 'Piercing MG skirmisher + Field Repair pulses' },
+    heli:   { k: 'heli',   name: 'Attack Heli',    short: 'HELI',   icon: 'heli_s',     col: '#3d8ed9', slot: 2,   hp: 135, dmg: 20,  rate: 3.2, pierce: 1, pierceAt3: 2, costs: [50, 90, 145, 220, 320], desc: 'Twin piercing guns + homing rockets · refuel loop' },
+    jet:    { k: 'jet',    name: 'Strike Jet',     short: 'JET',    icon: 'bomber_34',  col: '#8a5cc4', slot: 0,   hp: 999, dmg: 52,  rate: 1.0, pierce: 0, costs: [60, 105, 165, 245, 350],desc: 'Unlocks & scales high-speed carpet strafe sorties' },
   };
   E.ARCH_ORDER = ['rifle', 'rocket', 'tank', 'bike', 'jeep', 'heli', 'jet'];
   E.ARCH_ORDER.forEach(k => { E.ARCHETYPES[k].max = E.ARCHETYPES[k].costs.length; });
@@ -158,59 +156,59 @@ const E = (() => {
   E.COMMANDERS = {
     armor: {
       k: 'armor', name: 'Armor Cmdr', short: 'ARMOR', icon: 'tank_n', col: '#6b8540',
+      biasTxt: 'Unit Bias: Tanks, Rockets & Jeeps', biasShort: 'Tanks & Rockets',
       rule: 'Tanks cost 1.5 slots, +35% Tank AOE/DMG, −25% incoming dmg',
       trade: 'Trade-off: −16% movement speed',
       startVeh: 2, startSquad: ['tank', 'rifle'],
       slotCap: 7, moveMul: 0.84, takeMul: 0.75, hpMul: 1.15, gateMul: 1.0, rallyMul: 1.0,
       huntMul: 1.0, magMul: 1.0, coinMul: 1.0, cannonMul: 1.2, fuelMul: 1.0, refuelMul: 1.0, jetBaseCd: 0,
       tankSlot: 1.5,
+      bias: { rifle: 1.5, rocket: 3.0, tank: 5.5, bike: 1.0, jeep: 2.2, heli: 1.0 },
       aff: { rifle: 0.95, rocket: 1.0, tank: 1.35, bike: 0.9, jeep: 1.1, heli: 0.95, jet: 1.0 },
       favBranch: ['flak', 'mortar'], favTypes: ['fire', 'rifle'],
     },
     infantry: {
       k: 'infantry', name: 'Infantry Cmdr', short: 'INFANTRY', icon: 'rocket_0', col: '#c95c3c',
+      biasTxt: 'Unit Bias: Rifle & Rocket Squads', biasShort: 'Rifles & Rockets',
       rule: '+4 roster cap, +35% gate flip & +40% rally, +30% Rifle/Rocket',
       trade: 'Trade-off: −20% lead cannon burst',
       startVeh: 0, startSquad: ['rifle', 'rifle', 'rifle', 'rocket'],
       slotCap: 11, moveMul: 1.04, takeMul: 1.0, hpMul: 1.0, gateMul: 1.35, rallyMul: 1.4,
       huntMul: 1.0, magMul: 1.05, coinMul: 1.0, cannonMul: 0.8, fuelMul: 1.0, refuelMul: 1.0, jetBaseCd: 0,
       tankSlot: 2,
+      bias: { rifle: 5.5, rocket: 4.5, tank: 1.0, bike: 1.5, jeep: 1.8, heli: 1.0 },
       aff: { rifle: 1.32, rocket: 1.32, tank: 0.85, bike: 1.0, jeep: 1.05, heli: 0.9, jet: 0.95 },
       favBranch: ['flak', 'cluster'], favTypes: ['tesla', 'fire'],
     },
     recon: {
       k: 'recon', name: 'Recon Cmdr', short: 'RECON', icon: 'bike_n', col: '#d99828',
+      biasTxt: 'Unit Bias: Recon Bikes & Repair Jeeps', biasShort: 'Bikes & Jeeps',
       rule: '+55% Bike/Jeep hunt & fetch range, +35% flank DMG, +20% coins',
       trade: 'Trade-off: −20% lead max HP',
       startVeh: 1, startSquad: ['bike', 'bike', 'jeep'],
       slotCap: 8, moveMul: 1.08, takeMul: 1.0, hpMul: 0.8, gateMul: 1.05, rallyMul: 1.05,
       huntMul: 1.55, magMul: 1.45, coinMul: 1.2, cannonMul: 1.0, fuelMul: 1.0, refuelMul: 1.0, jetBaseCd: 0,
       tankSlot: 2,
+      bias: { rifle: 1.8, rocket: 1.2, tank: 1.0, bike: 5.5, jeep: 4.5, heli: 1.4 },
       aff: { rifle: 0.9, rocket: 0.95, tank: 0.85, bike: 1.38, jeep: 1.32, heli: 1.05, jet: 1.05 },
       favBranch: ['rail', 'cluster'], favTypes: ['ice', 'tesla'],
     },
     air: {
       k: 'air', name: 'Air Wing Cmdr', short: 'AIR WING', icon: 'heli_s', col: '#3d8ed9',
+      biasTxt: 'Unit Bias: Attack Helis, Jets & Rockets', biasShort: 'Helis & Jets',
       rule: 'Jet sorties from S1, +40% Air DMG, +35% fuel & fast refuel',
       trade: 'Trade-off: −2 cap, −15% ground HP',
       startVeh: 0, startSquad: ['heli', 'rifle'],
       slotCap: 6, moveMul: 1.05, takeMul: 1.0, hpMul: 0.95, gateMul: 1.0, rallyMul: 1.1,
       huntMul: 1.1, magMul: 1.1, coinMul: 1.05, cannonMul: 1.0, fuelMul: 1.35, refuelMul: 1.45, jetBaseCd: 9.0,
       groundHpMul: 0.85, tankSlot: 2,
+      bias: { rifle: 1.5, rocket: 2.5, tank: 1.0, bike: 1.8, jeep: 1.8, heli: 5.5 },
       aff: { rifle: 0.88, rocket: 1.0, tank: 0.85, bike: 0.95, jeep: 0.95, heli: 1.4, jet: 1.45 },
       favBranch: ['rail', 'cluster'], favTypes: ['tesla', 'ice'],
     },
   };
   E.CMDR_ORDER = ['armor', 'infantry', 'recon', 'air'];
   E.cmdrObj = () => E.COMMANDERS[E.meta.cmdr] || E.COMMANDERS.armor;
-
-  E.RATIOS = [
-    { k: 'balanced', name: 'Balanced',    desc: 'Even mix of roster gates & recruits',         w: { rifle: 2, rocket: 2, tank: 2, bike: 2, jeep: 2, heli: 2 } },
-    { k: 'armor',    name: 'Armor-Heavy', desc: 'Biases Tanks, Rockets & Frontline Jeeps',     w: { rifle: 1, rocket: 3, tank: 5, bike: 1, jeep: 2, heli: 1 } },
-    { k: 'recon',    name: 'Recon Raid',  desc: 'Biases Hunter Bikes, Repair Jeeps & Rifles',  w: { rifle: 2, rocket: 1, tank: 1, bike: 5, jeep: 4, heli: 1 } },
-    { k: 'air',      name: 'Air Wing',    desc: 'Biases Attack Helis, Fuel Surges & Rockets',  w: { rifle: 1, rocket: 2, tank: 1, bike: 2, jeep: 2, heli: 5 } },
-  ];
-  E.ratioObj = () => E.RATIOS.find(r => r.k === E.meta.ratio) || E.RATIOS[0];
 
   // ---------- seeded RNG ----------
   let seed = 12345;
@@ -419,7 +417,7 @@ const E = (() => {
   const keys = {}; const pressed = {};
   E.input = { ax: 0, ay: 0, mode: 'touch', stick: null, pad: null, padType: 'xbox' };
   const setMode = m => { if (E.input.mode !== m) { E.input.mode = m; } };
-  const PREVENT = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'];
+  const PREVENT = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'Tab'];
   addEventListener('keydown', e => {
     if (PREVENT.includes(e.code)) e.preventDefault();
     setMode('keyboard');
@@ -434,15 +432,22 @@ const E = (() => {
   const ptrs = new Map();
   E.buttons = [];
   E.held = {};
-  function hitBtn(x, y) { for (const b of E.buttons) { const pad = 10; if (x > b.x - pad && x < b.x + b.w + pad && y > b.y - pad && y < b.y + b.h + pad) return b; } return null; }
+  function hitBtn(x, y) { for (const b of E.buttons) { const pad = b.pad != null ? b.pad : 10; if (x > b.x - pad && x < b.x + b.w + pad && y > b.y - pad && y < b.y + b.h + pad) return b; } return null; }
   cv.addEventListener('pointerdown', e => {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
     window.focus(); cv.focus();
     setMode(e.pointerType === 'mouse' ? 'mouse' : 'touch');
     const [x, y] = E.toLogical(e.clientX, e.clientY);
-    const p = { x, y, sx: x, sy: y, t: performance.now(), moved: false, isStick: false, btn: null };
+    const p = { x, y, sx: x, sy: y, t: performance.now(), moved: false, isStick: false, btn: null, dragScroll: false };
     ptrs.set(e.pointerId, p);
-    if (E.menu) return;
+    if (E.menu) {
+      const m = E.menu;
+      if (m.scrollable && y >= m.viewTop && y <= m.viewBot) {
+        p.dragScroll = true; p.lastY = y; p.lastT = performance.now(); p.vy = 0;
+        m.scrollVel = 0;
+      }
+      return;
+    }
     const b = hitBtn(x, y);
     if (b) { p.btn = b; E.held[b.id] = true; b.onDown && b.onDown(); return; }
     if (E.scene === 'play' && E.game.wantsStick && E.settings.stick !== 'off' && !E.input.stick) {
@@ -457,7 +462,20 @@ const E = (() => {
   cv.addEventListener('pointermove', e => {
     const p = ptrs.get(e.pointerId); if (!p) return;
     const [x, y] = E.toLogical(e.clientX, e.clientY);
-    p.x = x; p.y = y; if (Math.hypot(x - p.sx, y - p.sy) > 12) p.moved = true;
+    p.x = x; p.y = y;
+    if (p.dragScroll && E.menu && E.menu.scrollable) {
+      const m = E.menu, now = performance.now();
+      const dy = y - p.lastY, dtMs = Math.max(4, now - (p.lastT || now));
+      p.lastY = y; p.lastT = now;
+      if (m.maxScroll > 0 && Math.abs(y - p.sy) > 8) p.moved = true;
+      else if (Math.hypot(x - p.sx, y - p.sy) > 12) p.moved = true;
+      if (p.moved && m.maxScroll > 0) {
+        m.scrollY = Math.max(0, Math.min(m.maxScroll, (m.scrollY || 0) - dy));
+        p.vy = (p.vy || 0) * 0.35 + (-dy / dtMs * 1000) * 0.65;
+      }
+      return;
+    }
+    if (Math.hypot(x - p.sx, y - p.sy) > 12) p.moved = true;
     if (p.isStick && E.input.stick) { E.input.stick.x = x; E.input.stick.y = y; }
     else if (!E.menu && E.game && E.game.onPointer && !p.btn) E.game.onPointer('move', x, y, p);
   });
@@ -474,12 +492,27 @@ const E = (() => {
     if (p.isStick) { E.input.stick = null; return; }
     if (E.scene === 'splash') { enterMainMenu(); return; }
     if (p.btn) { E.held[p.btn.id] = false; p.btn.onUp && p.btn.onUp(); return; }
-    if (E.menu) { if (!p.moved) menuTap(p.x, p.y); return; }
+    if (E.menu) {
+      if (p.dragScroll && p.moved) {
+        if (E.menu.scrollable && E.menu.maxScroll > 0) E.menu.scrollVel = Math.max(-1400, Math.min(1400, p.vy || 0));
+        return;
+      }
+      if (!p.moved) menuTap(p.x, p.y);
+      return;
+    }
     if (E.game && E.game.onPointer) E.game.onPointer('up', p.x, p.y, p);
   }
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   addEventListener('click', unlockAudio); addEventListener('touchend', e => { if (!document.hidden) unlockAudio(); });
-  cv.addEventListener('wheel', e => { if (E.menu) { e.preventDefault(); } }, { passive: false });
+  cv.addEventListener('wheel', e => {
+    if (E.menu) {
+      e.preventDefault();
+      if (E.menu.scrollable && E.menu.maxScroll > 0) {
+        E.menu.scrollY = Math.max(0, Math.min(E.menu.maxScroll, (E.menu.scrollY || 0) + e.deltaY * 0.8));
+        E.menu.scrollVel = 0;
+      }
+    }
+  }, { passive: false });
 
   const padPrev = [];
   function pollPad() {
@@ -571,11 +604,61 @@ const E = (() => {
     const btnTop = infoY + infoH + (lines.length ? 12 : 4);
     return { ty, hasRec, cardY, cardW, cardH, lines, lh, infoY, infoH, btnTop };
   }
-  E.openMenu = m => { m.sel = m.sel || 0; if (m.items[m.sel] && m.items[m.sel].info) { const k = m.items.findIndex(it => !it.info && !it.disabled); if (k >= 0) m.sel = k; } m.openedAt = performance.now(); m.armed = -1; E.menu = m; layoutMenu(m); updateBgm(); };
+  E.openMenu = m => {
+    m.sel = m.sel || 0;
+    if (m.items[m.sel] && m.items[m.sel].info) { const k = m.items.findIndex(it => !it.info && !it.disabled); if (k >= 0) m.sel = k; }
+    m.openedAt = m.noDelay ? 0 : performance.now();
+    m.armed = -1;
+    m.scrollY = m.scrollY || 0;
+    m.scrollVel = 0;
+    E.menu = m; layoutMenu(m); updateBgm();
+  };
   E.closeMenu = () => { E.menu = null; updateBgm(); };
+  function ensureMenuVisible(m) {
+    if (!m || !m.scrollable || !m.rects || !m.rects[m.sel]) return;
+    const r = m.rects[m.sel];
+    const topVis = m.viewTop + 8, botVis = m.viewBot - 8;
+    const ry = r.y - (m.scrollY || 0);
+    if (ry < topVis) m.scrollY = Math.max(0, r.y - topVis);
+    else if (ry + r.h > botVis) m.scrollY = Math.min(m.maxScroll, r.y + r.h - botVis);
+  }
   function layoutMenu(m) {
     const gap = m.gap || 12, ih = m.itemH || 84, w = W - 56;
     const hs = m.items.map(it => it.h || ih);
+    if (m.scrollable) {
+      const hintH = E.input.mode === 'touch' ? 0 : 44;
+      const footerH = m.footer ? (m.footer.h || 50) + 18 : 12;
+      m.titleY = E.safeTop + 36;
+      m.subY = E.safeTop + 74;
+      const subLines = m.sub ? E.wrapLines(m.sub, W - 44, 15.5).length : 0;
+      const afterSub = m.title ? (m.sub ? m.subY + (subLines - 1) * 19 + 18 : m.titleY + 32) : E.safeTop + 24;
+      if (m.tabs && m.tabs.length) {
+        m.tabY = afterSub + 4;
+        m.tabH = 54;
+        m.viewTop = m.tabY + m.tabH + 12;
+      } else {
+        m.tabY = 0; m.tabH = 0;
+        m.viewTop = afterSub + 6;
+      }
+      m.viewBot = H - E.safeBot - hintH - footerH;
+      m.footerY = m.viewBot + 10;
+      let y = m.viewTop + 6;
+      const hg = 10, hw = (w - hg) / 2;
+      m.rects = [];
+      for (let i = 0; i < m.items.length; i++) {
+        const it = m.items[i], nx = m.items[i + 1];
+        if (it.half && nx && nx.half) {
+          const rh = Math.max(hs[i], hs[i + 1]);
+          m.rects.push({ x: 28, y, w: hw, h: rh }, { x: 28 + hw + hg, y, w: hw, h: rh });
+          y += rh + gap; i++; continue;
+        }
+        m.rects.push({ x: 28, y, w, h: hs[i] }); y += hs[i] + gap;
+      }
+      const contentH = Math.max(0, y - (m.viewTop + 6) - (m.items.length ? gap : 0) + 14);
+      m.maxScroll = Math.max(0, contentH - Math.max(100, m.viewBot - m.viewTop));
+      m.scrollY = Math.max(0, Math.min(m.maxScroll, m.scrollY || 0));
+      return;
+    }
     let total = 0, rows = 0;
     for (let i = 0; i < hs.length; i++) { const pair = m.items[i].half && m.items[i + 1] && m.items[i + 1].half; total += pair ? Math.max(hs[i], hs[i + 1]) : hs[i]; rows++; if (pair) i++; }
     total += Math.max(0, rows - 1) * gap;
@@ -605,24 +688,128 @@ const E = (() => {
     const m = E.menu; if (!m) return;
     const b = hitBtn(x, y);
     if (b) { if (b.id !== 'secret') E.sfx('pick'); b.onUp && b.onUp(); return; }
+    if (m.scrollable && (y < m.viewTop || y > m.viewBot)) return;
+    const sy = m.scrollable ? (m.scrollY || 0) : 0;
     for (let i = 0; i < m.rects.length; i++) {
-      const r = m.rects[i];
-      if (x > r.x - 3 && x < r.x + r.w + 3 && y > r.y - 3 && y < r.y + r.h + 3) {
+      const r = m.rects[i], ry = r.y - sy;
+      if (x > r.x - 3 && x < r.x + r.w + 3 && y > ry - 3 && y < ry + r.h + 3) {
         m.sel = i; menuActivate(i, E.input.mode === 'touch'); return;
       }
     }
   }
   function menuKeys() {
     const m = E.menu; if (!m) return;
-    const n = m.items.length; if (!n) return; const mv = d => { m.sel = (m.sel + d + n) % n; m.armed = -1; E.sfx('move'); };
-    if (E.keyPressed('ArrowUp') | E.keyPressed('KeyW') | E.keyPressed('PadDirU') | E.keyPressed('ArrowLeft') | E.keyPressed('PadDirL')) mv(-1);
-    if (E.keyPressed('ArrowDown') | E.keyPressed('KeyS') | E.keyPressed('PadDirD') | E.keyPressed('ArrowRight') | E.keyPressed('PadDirR')) mv(1);
-    if (E.keyPressed('Enter') | E.keyPressed('Space') | E.keyPressed('Pad0')) menuActivate(m.sel, false);
-    for (let i = 0; i < n; i++) if (E.keyPressed('Digit' + (i + 1))) menuActivate(i, false);
-    for (let i = 0; i < n; i++) { const k = m.items[i].key; if (k && E.keyPressed('Key' + k)) menuActivate(i, false); }
+    const n = m.items.length;
+    if (m.tabs && m.tabs.length >= 2) {
+      const curT = Math.max(0, m.tabs.findIndex(t => t.active));
+      if (E.keyPressed('ArrowLeft') | E.keyPressed('PadDirL') | E.keyPressed('KeyQ')) {
+        const nt = m.tabs[(curT + m.tabs.length - 1) % m.tabs.length];
+        if (nt && !nt.active && nt.act) { nt.act(); return; }
+      }
+      if (E.keyPressed('ArrowRight') | E.keyPressed('PadDirR') | E.keyPressed('KeyE') | E.keyPressed('Tab') | E.keyPressed('KeyG')) {
+        const nt = m.tabs[(curT + 1) % m.tabs.length];
+        if (nt && !nt.active && nt.act) { nt.act(); return; }
+      }
+    }
+    if (n) {
+      const mv = d => { m.sel = (m.sel + d + n) % n; m.armed = -1; ensureMenuVisible(m); E.sfx('move'); };
+      if (E.keyPressed('ArrowUp') | E.keyPressed('KeyW') | E.keyPressed('PadDirU') | (!m.tabs && (E.keyPressed('ArrowLeft') | E.keyPressed('PadDirL')))) mv(-1);
+      if (E.keyPressed('ArrowDown') | E.keyPressed('KeyS') | E.keyPressed('PadDirD') | (!m.tabs && (E.keyPressed('ArrowRight') | E.keyPressed('PadDirR')))) mv(1);
+      if (E.keyPressed('Enter') | E.keyPressed('Space') | E.keyPressed('Pad0')) menuActivate(m.sel, false);
+      for (let i = 0; i < Math.min(9, n); i++) if (E.keyPressed('Digit' + (i + 1))) menuActivate(i, false);
+      for (let i = 0; i < n; i++) { const k = m.items[i].key; if (k && E.keyPressed('Key' + k)) menuActivate(i, false); }
+    }
+    if (m.footer && m.footer.key && E.keyPressed('Key' + m.footer.key)) { const f = m.footer.act; E.sfx('pick'); E.closeMenu(); f && f(); return; }
     if (m.secret && m.secretKey && E.keyPressed(m.secretKey)) { const f = m.secret; E.closeMenu(); f(); return; }
     if (E.scene === 'launch' && m.noDim && E.keyPressed('KeyB')) { E.meta.beta = !E.meta.beta; E.saveMeta(); E.sfx('flip'); showLaunch(); return; }
     if (m.back && (E.keyPressed('Escape') | E.keyPressed('KeyX') | E.keyPressed('Pad1') | E.keyPressed('Pad9'))) { const b = m.back; E.closeMenu(); b(); }
+  }
+  function drawMenuItem(m, it, i, r) {
+    const sel = (i === m.sel && E.input.mode !== 'touch') || m.armed === i;
+    if (it.heroBtn || (m.big && i === 0)) {
+      E.clayRect(r.x, r.y, r.w, r.h, 20, '#e8b938', '#a87d14', 'rgba(255,250,225,.42)');
+      if (sel) { ctx.lineWidth = 5; ctx.strokeStyle = '#fff9e6'; E.roundRect(r.x, r.y, r.w, r.h, 20); ctx.stroke(); }
+      E.textOutline(it.label, r.x + r.w / 2, r.y + r.h / 2 - (it.sub ? 10 : 0), 38, '#fffdf4', '#6b4a0a');
+      if (it.sub) E.text(it.sub, r.x + r.w / 2, r.y + r.h / 2 + 22, 14, '#593d08', 'center', 800);
+      return;
+    }
+    const fill = it.tone === 'sage' ? '#e7f0dc' : it.disabled ? '#d3c8b2' : it.tone === 'olive' ? '#6b8540' : it.tone === 'rust' ? '#c84f3c' : '#f4e8ce';
+    const lip = it.tone === 'sage' ? '#b6c9a0' : it.disabled ? '#ab9f86' : it.tone === 'olive' ? '#495d29' : it.tone === 'rust' ? '#8c3224' : '#c9b58e';
+    const hi = it.disabled ? 'rgba(255,255,255,.15)' : 'rgba(255,252,240,.52)';
+    const lightTxt = it.tone === 'olive' || it.tone === 'rust';
+    E.clayRect(r.x, r.y, r.w, r.h, 16, fill, lip, hi);
+    if (sel) {
+      ctx.lineWidth = 4; ctx.strokeStyle = '#e69d20';
+      E.roundRect(r.x, r.y, r.w, r.h, 16); ctx.stroke();
+    }
+    // Optional faint clay diorama watermark on the right side of showcase unlock cards
+    const bgIm = it.bgIcon ? E.uiSpr(it.bgIcon) : null;
+    if (bgIm) {
+      ctx.save();
+      E.roundRect(r.x, r.y, r.w, r.h, 16); ctx.clip();
+      const bh = r.h * 1.15, bw = bh * bgIm.naturalWidth / bgIm.naturalHeight;
+      ctx.globalAlpha = it.disabled ? 0.14 : 0.22;
+      ctx.drawImage(bgIm, r.x + r.w - bw * 0.88, r.y + (r.h - bh) / 2, bw, bh);
+      ctx.restore();
+    }
+    let tx = r.x + 22;
+    const icIm = it.icon ? E.uiSpr(it.icon) : null;
+    if (icIm) {
+      const box = Math.min(76, r.h - 14);
+      const bx = r.x + 10, by = r.y + (r.h - box) / 2;
+      E.clayRect(bx, by, box, box, 12, it.col || '#d8c8a4', 'rgba(0,0,0,.22)', 'rgba(255,252,240,.35)', false);
+      const pad = 5, sc = Math.min((box - pad * 2) / icIm.naturalWidth, (box - pad * 2) / icIm.naturalHeight);
+      const dw = icIm.naturalWidth * sc, dh = icIm.naturalHeight * sc;
+      ctx.save(); if (it.disabled && it.tone !== 'sage') ctx.globalAlpha = 0.72;
+      ctx.drawImage(icIm, bx + (box - dw) / 2, by + (box - dh) / 2, dw, dh);
+      ctx.restore();
+      tx = bx + box + 14;
+    } else if (it.col) {
+      E.clayRect(r.x + 12, r.y + 12, 20, r.h - 24, 7, it.col, 'rgba(0,0,0,.22)', 'rgba(255,255,255,.35)', false);
+      tx = r.x + 48;
+    }
+    if (m.armed === i) {
+      E.textOutline(m.confirmLabel || 'TAP AGAIN TO PICK', r.x + r.w / 2, r.y + r.h / 2, 22, '#ffe896', '#5a3b08');
+      return;
+    }
+    // Optional right-side price/status pill (for mobile-friendly Armory & Doctrine line items)
+    let rightPad = E.input.mode === 'keyboard' ? 32 : 16;
+    if (it.badge) {
+      const bw = it.badgeW || 92, bh = it.badgeTop ? 30 : 40;
+      const bx = r.x + r.w - bw - 12;
+      const by = it.badgeTop ? r.y + 10 : r.y + (r.h - bh) / 2;
+      const bt = it.badgeTone || 'gold';
+      const bf = bt === 'olive' ? '#6b8540' : bt === 'gold' ? '#e8b938' : bt === 'warm' ? '#e2d2b2' : '#c4b89f';
+      const bl = bt === 'olive' ? '#495d29' : bt === 'gold' ? '#a87d14' : bt === 'warm' ? '#b8a47e' : '#9c9078';
+      const bc = bt === 'olive' ? '#fffdf4' : bt === 'gold' ? '#3b2504' : bt === 'warm' ? '#4a3824' : '#6e6452';
+      E.clayRect(bx, by, bw, bh, 11, bf, bl, 'rgba(255,252,240,.38)', false);
+      E.text(it.badge, bx + bw / 2, by + bh / 2 + 1, it.badgeTop ? 12.5 : 14.5, bc, 'center', 900, bw - 10);
+      if (!it.badgeTop) rightPad = bw + 22;
+    }
+    const maxTW = r.x + r.w - tx - rightPad;
+    const titleMaxW = it.badge && it.badgeTop ? (r.x + r.w - (it.badgeW || 92) - 22 - tx) : maxTW;
+    const small = r.w < W * 0.6, ls = small ? 17 : 19, ss = small ? 12.5 : 13;
+    const lc = (it.disabled && it.tone !== 'sage') ? '#746a58' : lightTxt ? '#fff9eb' : '#2f2418';
+    const sc = (it.disabled && it.tone !== 'sage') ? '#827765' : lightTxt ? '#efe6cf' : '#5e4c36';
+    if (it.wrapSub && it.sub) {  // tall info / doctrine card: title, optional colored tag line, wrapped body
+      E.text(it.label, tx, r.y + 23, ls, lc, 'left', 900, titleMaxW);
+      let bodyY = r.y + 46;
+      if (it.tag) {
+        E.text(it.tag, tx, r.y + 44, 13, it.tagCol || '#495d29', 'left', 900, maxTW);
+        bodyY = r.y + 64;
+      }
+      const lines = E.wrapLines(it.sub, maxTW, ss);
+      lines.forEach((l, j) => E.text(l, tx, bodyY + j * 18, ss, sc, 'left', 700, maxTW));
+    } else if (it.tag) { // 3-row upgrade line item: Title, Stat delta tag, Description
+      const tall = r.h >= 80;
+      E.text(it.label, tx, r.y + (tall ? 21 : 20), ls, lc, 'left', 900, titleMaxW);
+      E.text(it.tag, tx, r.y + (tall ? 44 : 41), 12.5, it.tagCol || '#6b5324', 'left', 800, maxTW);
+      if (it.sub) E.text(it.sub, tx, r.y + (tall ? 65 : 60), 12, sc, 'left', 700, maxTW);
+    } else {
+      E.text(it.label, tx, r.y + (it.sub ? r.h * 0.36 : r.h / 2), ls, lc, 'left', 900, titleMaxW);
+      if (it.sub) E.text(it.sub, tx, r.y + r.h * 0.72, ss, sc, 'left', 700, maxTW);
+    }
+    if (E.input.mode === 'keyboard' && !it.badge && i < 9) E.text(String(i + 1), r.x + r.w - 20, r.y + 20, 14, lightTxt ? 'rgba(255,255,255,.7)' : '#8d7a5e');
   }
   function drawMenu() {
     const m = E.menu; if (!m) return; layoutMenu(m);
@@ -630,71 +817,96 @@ const E = (() => {
       ctx.fillStyle = E.scene === 'launch' ? 'rgba(42,30,18,.9)' : 'rgba(42,30,18,.74)';  // launch art is busy: dim harder
       ctx.fillRect(-ox / scale, -oy / scale, innerWidth / scale, innerHeight / scale);
     }
+    if (m.scrollable) {
+      if (m.title) E.textOutline(m.title, W / 2, m.titleY, 36, m.titleCol || '#fff6de', '#3b2816');
+      if (m.sub) E.wrap(m.sub, W / 2, m.subY, W - 44, 19, 15.5, '#f3e5c8');
+      // Optional top switching icon tabs (e.g., Army <-> Character in Beta Armory)
+      if (m.tabs && m.tabs.length) {
+        const gap = 14, totalW = W - 56, tw = (totalW - gap * (m.tabs.length - 1)) / m.tabs.length;
+        m.tabs.forEach((tb, ti) => {
+          const tx = 28 + ti * (tw + gap), ty = m.tabY, th = m.tabH;
+          const act = !!tb.active;
+          E.buttons.push({ id: 'tab_' + ti, x: tx, y: ty, w: tw, h: th, pad: 3, onUp: () => { if (!act && tb.act) tb.act(); } });
+          E.clayRect(tx, ty, tw, th, 15, act ? '#6b8540' : '#e4d6b8', act ? '#495d29' : '#b7a47e', act ? 'rgba(255,252,240,.42)' : 'rgba(255,252,240,.3)');
+          if (act) { ctx.lineWidth = 3; ctx.strokeStyle = '#ffe896'; E.roundRect(tx, ty, tw, th, 15); ctx.stroke(); }
+          let lx = tx + 16;
+          const ic = tb.icon ? E.uiSpr(tb.icon) : null;
+          if (ic) {
+            const bx = tx + 8, by = ty + 7, bs = th - 14;
+            E.clayRect(bx, by, bs, bs, 10, act ? '#556e30' : '#cfc09e', 'rgba(0,0,0,.2)', 'rgba(255,255,245,.3)', false);
+            const sc = Math.min((bs - 8) / ic.naturalWidth, (bs - 8) / ic.naturalHeight);
+            const dw = ic.naturalWidth * sc, dh = ic.naturalHeight * sc;
+            ctx.drawImage(ic, bx + (bs - dw) / 2, by + (bs - dh) / 2, dw, dh);
+            lx = bx + bs + 12;
+          }
+          const badgeW = tb.count > 0 ? 34 : 0;
+          E.text(tb.label, lx, ty + (tb.sub ? th * 0.37 : th / 2 + 1), 16.5, act ? '#fffdf4' : '#4a3824', 'left', 900, tx + tw - lx - badgeW - 10);
+          if (tb.sub) E.text(tb.sub, lx, ty + th * 0.72, 11.5, act ? '#e8f0d0' : '#745f42', 'left', 700, tx + tw - lx - badgeW - 10);
+          if (tb.count > 0) {
+            const px = tx + tw - 34, py = ty + (th - 24) / 2;
+            E.clayRect(px, py, 26, 24, 9, '#e8b938', '#a87d14', null, false);
+            E.text(String(tb.count), px + 13, py + 13, 12.5, '#3b2504', 'center', 900);
+          }
+        });
+        // Center swap glyph pill sitting cleanly between the two tabs
+        if (m.tabs.length === 2) {
+          const mx = W / 2, my = m.tabY + m.tabH / 2;
+          E.clayRect(mx - 14, my - 14, 28, 28, 14, '#f4e8ce', '#b59f76', 'rgba(255,255,245,.5)', false);
+          E.text('⇄', mx, my + 1, 15, '#4a3824', 'center', 900);
+        }
+      }
+      // Scrollable list viewport
+      const sy = m.scrollY || 0;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, m.viewTop, W, Math.max(1, m.viewBot - m.viewTop)); ctx.clip();
+      m.items.forEach((it, i) => {
+        const base = m.rects[i];
+        const r = { x: base.x, y: base.y - sy, w: base.w, h: base.h };
+        if (r.y + r.h < m.viewTop - 16 || r.y > m.viewBot + 16) return;
+        drawMenuItem(m, it, i, r);
+      });
+      // Subtle top/bottom fade lips when more content is scrolled out of sight
+      if (m.maxScroll > 2) {
+        if (sy > 2) {
+          const tg = ctx.createLinearGradient(0, m.viewTop, 0, m.viewTop + 22);
+          tg.addColorStop(0, 'rgba(42,30,18,.58)'); tg.addColorStop(1, 'rgba(42,30,18,0)');
+          ctx.fillStyle = tg; ctx.fillRect(0, m.viewTop, W, 22);
+        }
+        if (sy < m.maxScroll - 2) {
+          const bg = ctx.createLinearGradient(0, m.viewBot - 24, 0, m.viewBot);
+          bg.addColorStop(0, 'rgba(42,30,18,0)'); bg.addColorStop(1, 'rgba(42,30,18,.62)');
+          ctx.fillStyle = bg; ctx.fillRect(0, m.viewBot - 24, W, 24);
+        }
+      }
+      ctx.restore();
+      // Sleek matte-clay scrollbar indicator along the right edge
+      if (m.maxScroll > 2) {
+        const trackX = W - 14, trackY = m.viewTop + 8, trackH = Math.max(40, m.viewBot - m.viewTop - 16);
+        const viewH = m.viewBot - m.viewTop;
+        const thumbH = Math.max(36, trackH * (viewH / (viewH + m.maxScroll)));
+        const thumbY = trackY + (trackH - thumbH) * (sy / m.maxScroll);
+        ctx.fillStyle = 'rgba(244,232,206,.18)'; E.roundRect(trackX, trackY, 6, trackH, 3); ctx.fill();
+        ctx.fillStyle = 'rgba(244,232,206,.78)'; E.roundRect(trackX, thumbY, 6, thumbH, 3); ctx.fill();
+      }
+      // Pinned footer button (e.g., Back)
+      if (m.footer) {
+        const ft = m.footer, fr = { x: 28, y: m.footerY, w: W - 56, h: ft.h || 50 };
+        E.buttons.push({ id: 'menuFooter', ...fr, pad: 3, onUp: () => { const fn = ft.act; E.closeMenu(); fn && fn(); } });
+        const fFill = ft.tone === 'olive' ? '#6b8540' : ft.tone === 'rust' ? '#c84f3c' : '#f4e8ce';
+        const fLip = ft.tone === 'olive' ? '#495d29' : ft.tone === 'rust' ? '#8c3224' : '#c9b58e';
+        const fTxt = (ft.tone === 'olive' || ft.tone === 'rust') ? '#fff9eb' : '#2f2418';
+        E.clayRect(fr.x, fr.y, fr.w, fr.h, 15, fFill, fLip, 'rgba(255,252,240,.45)');
+        E.text(ft.label, fr.x + fr.w / 2, fr.y + fr.h / 2 + 1, 19, fTxt, 'center', 900);
+      }
+      drawHintBar();
+      return;
+    }
     const topY = m.rects.length ? m.rects[0].y : H * 0.46;
     const lift = m.subLift || 0; // menus with a long, multi-line sub raise title + sub to keep it above the buttons
     if (m.title) E.textOutline(m.title, W / 2, topY - (m.sub ? 86 : 48) - lift, 38, m.titleCol || '#fff6de', '#3b2816');
     if (m.sub) E.wrap(m.sub, W / 2, topY - 38 - lift, W - 44, 21, 17, '#f3e5c8');
     if (m.secret) E.buttons.push({ id: 'secret', x: 40, y: topY - 56, w: W - 80, h: 36, onUp: m.secret });  // hidden: tap the subtitle
-    m.items.forEach((it, i) => {
-      const r = m.rects[i], sel = (i === m.sel && E.input.mode !== 'touch') || m.armed === i;
-      if (it.heroBtn || (m.big && i === 0)) {
-        E.clayRect(r.x, r.y, r.w, r.h, 20, '#e8b938', '#a87d14', 'rgba(255,250,225,.42)');
-        if (sel) { ctx.lineWidth = 5; ctx.strokeStyle = '#fff9e6'; E.roundRect(r.x, r.y, r.w, r.h, 20); ctx.stroke(); }
-        E.textOutline(it.label, r.x + r.w / 2, r.y + r.h / 2 - (it.sub ? 10 : 0), 38, '#fffdf4', '#6b4a0a');
-        if (it.sub) E.text(it.sub, r.x + r.w / 2, r.y + r.h / 2 + 22, 14, '#593d08', 'center', 800);
-        return;
-      }
-      const fill = it.disabled ? '#cfc3aa' : it.tone === 'olive' ? '#6b8540' : it.tone === 'rust' ? '#c84f3c' : '#f4e8ce';
-      const lip = it.disabled ? '#a79b82' : it.tone === 'olive' ? '#495d29' : it.tone === 'rust' ? '#8c3224' : '#c9b58e';
-      const hi = it.disabled ? 'rgba(255,255,255,.15)' : 'rgba(255,252,240,.52)';
-      const lightTxt = it.tone === 'olive' || it.tone === 'rust';
-      E.clayRect(r.x, r.y, r.w, r.h, 16, fill, lip, hi);
-      if (sel) {
-        ctx.lineWidth = 4; ctx.strokeStyle = '#e69d20';
-        E.roundRect(r.x, r.y, r.w, r.h, 16); ctx.stroke();
-      }
-      // Optional faint clay diorama watermark on the right side of showcase unlock cards
-      const bgIm = it.bgIcon ? E.uiSpr(it.bgIcon) : null;
-      if (bgIm) {
-        ctx.save();
-        E.roundRect(r.x, r.y, r.w, r.h, 16); ctx.clip();
-        const bh = r.h * 1.15, bw = bh * bgIm.naturalWidth / bgIm.naturalHeight;
-        ctx.globalAlpha = it.disabled ? 0.14 : 0.22;
-        ctx.drawImage(bgIm, r.x + r.w - bw * 0.88, r.y + (r.h - bh) / 2, bw, bh);
-        ctx.restore();
-      }
-      let tx = r.x + 22;
-      const icIm = it.icon ? E.uiSpr(it.icon) : null;
-      if (icIm) {
-        const box = r.h - 14;
-        E.clayRect(r.x + 10, r.y + 7, box, box, 12, it.col || '#d8c8a4', 'rgba(0,0,0,.22)', 'rgba(255,252,240,.35)', false);
-        const pad = 5, sc = Math.min((box - pad * 2) / icIm.naturalWidth, (box - pad * 2) / icIm.naturalHeight);
-        const dw = icIm.naturalWidth * sc, dh = icIm.naturalHeight * sc;
-        ctx.save(); if (it.disabled) ctx.globalAlpha = 0.65;
-        ctx.drawImage(icIm, r.x + 10 + (box - dw) / 2, r.y + 7 + (box - dh) / 2, dw, dh);
-        ctx.restore();
-        tx = r.x + box + 22;
-      } else if (it.col) {
-        E.clayRect(r.x + 12, r.y + 12, 20, r.h - 24, 7, it.col, 'rgba(0,0,0,.22)', 'rgba(255,255,255,.35)', false);
-        tx = r.x + 48;
-      }
-      if (m.armed === i) {
-        E.textOutline(m.confirmLabel || 'TAP AGAIN TO PICK', r.x + r.w / 2, r.y + r.h / 2, 22, '#ffe896', '#5a3b08');
-        return;
-      }
-      const maxTW = r.x + r.w - tx - (E.input.mode === 'keyboard' ? 32 : 16);
-      const small = r.w < W * 0.6, ls = small ? 17 : 20, ss = small ? 12.5 : 13.5;
-      const lc = it.disabled ? '#7c7260' : lightTxt ? '#fff9eb' : '#2f2418', sc = it.disabled ? '#8b806d' : lightTxt ? '#efe6cf' : '#6a5842';
-      if (it.wrapSub && it.sub) {  // tall info card: title on top, wrapped body below
-        E.text(it.label, tx, r.y + 22, ls, lc, 'left', 900, maxTW);
-        const lines = E.wrapLines(it.sub, maxTW, ss);
-        lines.forEach((l, j) => E.text(l, tx, r.y + 46 + j * 19, ss, sc, 'left', 700, maxTW));
-      } else {
-        E.text(it.label, tx, r.y + (it.sub ? r.h * 0.36 : r.h / 2), ls, lc, 'left', 900, maxTW);
-        if (it.sub) E.text(it.sub, tx, r.y + r.h * 0.72, ss, sc, 'left', 700, maxTW);
-      }
-      if (E.input.mode === 'keyboard') E.text(String(i + 1), r.x + r.w - 20, r.y + 20, 14, lightTxt ? 'rgba(255,255,255,.7)' : '#8d7a5e');
-    });
+    m.items.forEach((it, i) => drawMenuItem(m, it, i, m.rects[i]));
     drawHintBar();
   }
   function drawHintBar() {
@@ -1152,58 +1364,98 @@ const E = (() => {
     E.openMenu({ title: 'STARTER KIT', sub: 'What you start each run with', back: showLaunch, items, itemH: 62, gap: 9, top: Math.max(E.safeTop + 140, H * 0.2) });
   }
 
-  // ---------- Beta Mode: Commander & Armory (Command Tent) menus ----------
+  // ---------- Beta Mode: Commander Doctrine & Mobile-Friendly Armory / Character Upgrades ----------
   function openCommanders() {
     const m = E.meta;
     const items = E.CMDR_ORDER.map(k => {
       const c = E.COMMANDERS[k], eq = m.cmdr === k;
       return {
-        label: c.name + (eq ? '  ✓ ACTIVE' : ''),
-        sub: c.rule + ' · ' + c.trade,
-        wrapSub: true, h: 94, col: eq ? '#6b8c42' : c.col, icon: c.icon,
+        label: c.name,
+        tag: c.biasTxt,
+        tagCol: eq ? '#495d29' : c.col,
+        sub: c.rule + '\n' + c.trade,
+        wrapSub: true, h: 126, col: eq ? '#6b8c42' : c.col, icon: c.icon,
+        tone: eq ? 'sage' : null,
+        badge: eq ? '✓ ACTIVE' : 'SELECT', badgeTop: true, badgeW: 86, badgeTone: eq ? 'olive' : 'warm',
         act: () => { m.cmdr = k; E.saveMeta(); E.sfx('gateGood'); showLaunch(); },
       };
     });
-    items.push({ label: 'Back', key: 'B', tone: 'olive', h: 48, act: showLaunch });
     E.openMenu({
       title: 'COMMANDER DOCTRINE',
-      sub: 'Beta Mode · rewrites caps, unit AI, evolutions & trade-offs',
-      back: showLaunch, items, itemH: 94, gap: 8, top: Math.max(E.safeTop + 120, H * 0.15),
+      sub: 'Built-in unit bias, squad caps, rules & trade-offs',
+      scrollable: true, back: showLaunch, items, itemH: 126, gap: 10,
+      footer: { label: 'Back', key: 'B', tone: 'olive', h: 50, act: showLaunch },
     });
   }
   E.openCommanders = openCommanders;
 
-  function openArmory(backFn) {
+  let armoryTab = 'army'; // 'army' | 'hero'
+  function openArmory(backFn, tab, scrollY, noDelay) {
     const back = typeof backFn === 'function' ? backFn : showLaunch;
-    const m = E.meta, curRatio = E.ratioObj();
-    const nextRatio = E.RATIOS[(E.RATIOS.findIndex(r => r.k === curRatio.k) + 1) % E.RATIOS.length];
-    const items = [
-      {
-        label: 'Roster Bias: ' + curRatio.name + '  ⇄',
-        sub: curRatio.desc + ' · tap for ' + nextRatio.name,
-        key: 'R', col: '#3d8ed9', h: 56,
-        act: () => { m.ratio = nextRatio.k; E.saveMeta(); E.sfx('flip'); openArmory(back); },
-      },
-    ];
-    for (const k of E.ARCH_ORDER) {
+    if (tab === 'army' || tab === 'hero') armoryTab = tab;
+    const m = E.meta, cmdr = E.cmdrObj();
+    const armLeft = E.ARCH_ORDER.filter(k => (m.armory[k] || 0) < E.ARCHETYPES[k].max && m.bank >= E.ARCHETYPES[k].costs[m.armory[k] || 0]).length;
+    const upsLeft = E.META_UPS.filter(u => (m.up[u.k] || 0) < u.max && m.bank >= u.costs[m.up[u.k] || 0]).length;
+    const isHero = armoryTab === 'hero';
+    const menuRef = {};
+    const items = isHero ? E.META_UPS.map(u => {
+      const lv = Math.min(u.max, m.up[u.k] || 0), maxed = lv >= u.max, cost = maxed ? 0 : u.costs[lv];
+      const stars = '★'.repeat(lv) + '☆'.repeat(u.max - lv);
+      const prog = maxed ? 'MAX · ' + u.stat(lv) : (lv > 0 ? u.stat(lv) + ' → ' + u.stat(lv + 1) : 'Next: ' + u.stat(1));
+      return {
+        label: u.name + '  ' + stars,
+        tag: prog,
+        tagCol: maxed ? '#495d29' : '#3b6e28',
+        sub: u.desc,
+        icon: u.icon, col: maxed ? '#6b8c42' : (u.col || '#e5b43c'),
+        tone: maxed ? 'sage' : null,
+        badge: maxed ? 'MAX ✓' : '● ' + cost,
+        badgeTone: maxed ? 'olive' : m.bank >= cost ? 'gold' : 'muted',
+        disabled: maxed || m.bank < cost, h: 82,
+        act: () => { m.bank -= cost; m.up[u.k] = lv + 1; E.saveMeta(); E.sfx('gateGood'); openArmory(back, 'hero', menuRef.scrollY || 0, true); },
+      };
+    }) : E.ARCH_ORDER.map(k => {
       const u = E.ARCHETYPES[k];
       const lv = Math.min(u.max, m.armory[k] || 0), maxed = lv >= u.max, cost = maxed ? 0 : u.costs[lv];
-      items.push({
-        half: true,
-        label: u.short + (maxed ? ' MAX' : ' ● ' + cost),
-        sub: '★'.repeat(lv) + '☆'.repeat(u.max - lv) + ' ' + u.desc,
-        col: maxed ? '#6b8c42' : m.bank >= cost ? u.col : '#9c927d',
-        icon: u.icon, disabled: maxed || m.bank < cost, h: 58,
-        act: () => { m.bank -= cost; m.armory[k] = lv + 1; E.saveMeta(); E.sfx('gateGood'); openArmory(back); },
-      });
-    }
-    items.push({ half: true, label: 'General Perks', sub: 'Classic Toy Box upgrades', key: 'G', col: '#e5b43c', h: 58, act: () => openToyBox(() => openArmory(back)) });
-    items.push({ label: 'Back', key: 'B', tone: 'olive', h: 48, act: back });
-    E.openMenu({
-      title: 'ARMORY & DOCTRINE',
-      sub: 'Bank: ● ' + m.bank + ' · Squad units scale mainly from Armory (+24% DMG / +20% HP)',
-      back, items, itemH: 58, gap: 7, top: Math.max(E.safeTop + 118, H * 0.145),
+      const aff = (cmdr.aff && cmdr.aff[k]) || 1;
+      const gHp = (k !== 'heli' && k !== 'jet' && cmdr.groundHpMul) ? cmdr.groundHpMul : 1;
+      const dNow = Math.round(u.dmg * (1 + 0.24 * lv) * aff);
+      const dNxt = Math.round(u.dmg * (1 + 0.24 * (lv + 1)) * aff);
+      const hNow = Math.round(u.hp * (1 + 0.20 * lv) * gHp);
+      const hNxt = Math.round(u.hp * (1 + 0.20 * (lv + 1)) * gHp);
+      const pNow = (u.pierceAt3 && lv >= 3) ? u.pierceAt3 : (u.pierce || 0);
+      const pNxt = (u.pierceAt3 && lv + 1 >= 3) ? u.pierceAt3 : (u.pierce || 0);
+      const pTxt = pNxt > pNow ? ' · Prc ' + pNow + '→' + pNxt : pNow > 0 ? ' · Prc ' + pNow : '';
+      const syn = aff >= 1.15 ? ' (+' + Math.round((aff - 1) * 100) + '%)' : '';
+      const stars = '★'.repeat(lv) + '☆'.repeat(u.max - lv);
+      const statLine = k === 'jet'
+        ? (maxed ? 'MAX · Strike DMG ' + dNow + ' · +' + (lv * 6) + '% freq' : 'DMG ' + dNow + '→' + dNxt + ' · Freq +' + (lv * 6) + '→' + ((lv + 1) * 6) + '%')
+        : (maxed ? 'MAX · DMG ' + dNow + ' · HP ' + hNow + pTxt : 'DMG ' + dNow + '→' + dNxt + ' · HP ' + hNow + '→' + hNxt + pTxt);
+      return {
+        label: u.name + '  ' + stars + syn,
+        tag: statLine,
+        tagCol: maxed ? '#495d29' : aff >= 1.15 ? '#2d6e28' : '#7a5210',
+        sub: u.desc,
+        icon: u.icon, col: maxed ? '#6b8c42' : u.col,
+        tone: maxed ? 'sage' : null,
+        badge: maxed ? 'MAX ✓' : '● ' + cost,
+        badgeTone: maxed ? 'olive' : m.bank >= cost ? 'gold' : 'muted',
+        disabled: maxed || m.bank < cost, h: 82,
+        act: () => { m.bank -= cost; m.armory[k] = lv + 1; E.saveMeta(); E.sfx('gateGood'); openArmory(back, 'army', menuRef.scrollY || 0, true); },
+      };
     });
+    Object.assign(menuRef, {
+      title: isHero ? 'CHARACTER UPGRADES' : 'ARMY ARMORY',
+      sub: 'Bank: ● ' + m.bank + (isHero ? ' · Lead Rig & permanent run perks' : ' · +24% DMG, +20% HP, +6% ROF per rank'),
+      scrollable: true, scrollY: scrollY || 0, noDelay: !!noDelay,
+      back, items, itemH: 82, gap: 9,
+      tabs: [
+        { icon: 'tank_34', label: 'ARMY', sub: 'Squad units', count: armLeft, active: !isHero, act: () => { E.sfx('flip'); openArmory(back, 'army', 0, true); } },
+        { icon: 'smg_0', label: 'CHARACTER', sub: 'Lead & perks', count: upsLeft, active: isHero, act: () => { E.sfx('flip'); openArmory(back, 'hero', 0, true); } },
+      ],
+      footer: { label: 'Back', key: 'B', tone: 'olive', h: 50, act: back },
+    });
+    E.openMenu(menuRef);
   }
   E.openArmory = openArmory;
 
@@ -1309,17 +1561,18 @@ const E = (() => {
     const m = E.meta, df = E.diffObj(), beta = !!m.beta;
     const modeLabel = beta ? (m.mode === 'endless' ? 'BETA ENDLESS' : 'LAUNCH BETA') : (m.mode === 'endless' ? 'LAUNCH ENDLESS' : 'LAUNCH');
     const kit = E.KITS[m.kit] && E.KITS[m.kit].req() ? E.KITS[m.kit] : E.KITS.infantry;
-    const cmdr = E.cmdrObj(), ratio = E.ratioObj();
+    const cmdr = E.cmdrObj();
     const st = E.strikeObj(), bossKnown = E.BOSSES.filter((b, i) => m.bossSeen.includes(i)).length;
     const upsLeft = E.META_UPS.filter(u => (m.up[u.k] || 0) < u.max && m.bank >= u.costs[m.up[u.k] || 0]).length;
     const armLeft = E.ARCH_ORDER.filter(k => (m.armory[k] || 0) < E.ARCHETYPES[k].max && m.bank >= E.ARCHETYPES[k].costs[m.armory[k] || 0]).length;
+    const betaReady = armLeft + upsLeft;
     const misAct = [0, 1, 2].map(E.missionNow).filter(Boolean), misLeft = misAct.length, misCoins = misAct.reduce((a, x) => a + x.r, 0);
     const strikeBuy = E.STRIKES.filter(s => !m.strikes.includes(s.k) && m.bank >= s.cost).length;
     const items = beta ? [
-      { label: modeLabel, sub: df.badge + ' ' + df.name + ' · ' + cmdr.name + ' · ' + ratio.name + ' · ' + st.name, key: 'L', heroBtn: true, h: 74, act: () => { unlockAudio(); window.focus(); cv.focus(); startRun(); } },
+      { label: modeLabel, sub: df.badge + ' ' + df.name + ' · ' + cmdr.name + ' · ' + st.name, key: 'L', heroBtn: true, h: 74, act: () => { unlockAudio(); window.focus(); cv.focus(); startRun(); } },
       { half: true, label: df.badge + ' ' + df.name, sub: m.mode === 'endless' ? 'Difficulty · Endless' : 'Difficulty', key: 'D', col: df.col, h: 58, act: openDifficulty },
-      { half: true, label: cmdr.name, sub: 'Commander doctrine', key: 'K', col: cmdr.col, icon: cmdr.icon, h: 58, act: openCommanders },
-      { half: true, label: 'Armory  ● ' + m.bank, sub: armLeft ? armLeft + ' unit ups · ' + ratio.name : 'Units · ' + ratio.name, key: 'U', col: '#e5b43c', h: 58, act: () => openArmory() },
+      { half: true, label: cmdr.name, sub: cmdr.biasShort || 'Commander doctrine', key: 'K', col: cmdr.col, icon: cmdr.icon, h: 58, act: openCommanders },
+      { half: true, label: 'Armory  ● ' + m.bank, sub: betaReady ? betaReady + ' upgrades ready' : 'Army & Character', key: 'U', col: '#e5b43c', h: 58, act: () => openArmory() },
       { half: true, label: 'Strikes', sub: st.name + (strikeBuy ? ' · ' + strikeBuy + ' to buy' : ''), key: 'C', col: st.col, icon: st.icon, h: 58, act: openStrikes },
       { half: true, label: 'Field Guide', sub: 'Intel ' + m.seen.length + '/' + E.FOES.length + ' · Bosses ' + bossKnown + '/4', key: 'F', col: '#3d8ed9', h: 58, act: openFieldGuide },
       { half: true, label: 'Missions', sub: misLeft ? misLeft + ' active · ● ' + misCoins : 'All complete ✓', key: 'M', col: '#8a5cc4', h: 58, act: () => openMissions() },
@@ -1354,7 +1607,15 @@ const E = (() => {
     readAxis();
     if (E.scene === 'splash') {
       if (E.keyPressed('Pad0') || E.keyPressed('Pad9')) enterMainMenu();
-    } else if (E.menu) menuKeys();
+    } else if (E.menu) {
+      menuKeys();
+      if (E.menu && E.menu.scrollable && E.menu.scrollVel) {
+        const m = E.menu;
+        m.scrollY = Math.max(0, Math.min(m.maxScroll, (m.scrollY || 0) + m.scrollVel * el));
+        m.scrollVel *= Math.pow(0.05, el);
+        if (Math.abs(m.scrollVel) < 12 || m.scrollY <= 0 || m.scrollY >= m.maxScroll) m.scrollVel = 0;
+      }
+    }
     else if (E.scene === 'play') {
       if (E.keyPressed('Escape') | E.keyPressed('Pad9') | E.keyPressed('KeyP')) openPause();
       else { acc += el; let n = 0; while (acc >= DT && n < 5) { if (E.menu || E.scene !== 'play') { acc = 0; break; } stepSim(); acc -= DT; n++; } if (n >= 5) acc = 0; }

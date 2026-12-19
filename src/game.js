@@ -13,7 +13,7 @@
     rate:    { name: 'FIRE RATE', per: 9.5, step: 5,   cap: 40,  fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v) + '%', good: v => v > 0, util: v => v * 1.2 },
     dmg:     { name: 'DAMAGE',    per: 9.5, step: 1,   cap: 40,  fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v / Math.max(1, G.st.dmg) * 100 },
     ally:    { name: 'TEAM',      per: 20,  step: 1,   cap: 3,   fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 45 },
-    pierce:  { name: 'PIERCE',    per: 48,  step: 1,   cap: 2,   fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 30 },
+    pierce:  { name: 'PIERCE',    per: 30,  step: 1,   cap: 3,   fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 30 },
     mult:    { name: 'DAMAGE',    per: 12,  step: 0.1, cap: 1.6, mul: 1, fmt: v => '×' + v.toFixed(1), good: v => v > 1.001, util: v => (v - 1) * 100 },
     armyAdd: { name: 'ARMY',      per: 6.5, step: 10,  cap: 150, fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 2 },
     armyMul: { name: 'ARMY',      per: 145, step: 1,   cap: 3,   mul: 1, fmt: v => '×' + v, good: v => v > 1, util: v => (v - 1) * Math.max(30, G.army) * 2 },
@@ -40,7 +40,7 @@
   const GUNS = [
     { name: 'Pistol',  rate: 1,    dmg: 1,   pierce: 0, capD: 80,   capR: 8,  col: '#ffe14d', len: 22, wid: 8 },
     { name: 'SMG',     rate: 1.2,  dmg: 1.05,pierce: 0, capD: 160,  capR: 9.5,col: '#ffb03d', len: 26, wid: 9 },
-    { name: 'Minigun', rate: 1.38, dmg: 1.15,pierce: 0, capD: 420,  capR: 11.5,col: '#ff7a3d', len: 30, wid: 14 },
+    { name: 'Minigun', rate: 1.38, dmg: 1.15,pierce: 1, capD: 420,  capR: 11.5,col: '#ff7a3d', len: 30, wid: 14 },
     { name: 'Plasma',  rate: 1.5,  dmg: 1.28,pierce: 2, capD: 1100, capR: 13, col: '#7df9ff', len: 34, wid: 12 },
     { name: 'Rockets', rate: 1.6,  dmg: 1.48,pierce: 2, capD: 2600, capR: 15, col: '#ff5a3d', len: 30, wid: 18, boom: 1 },
   ];
@@ -80,7 +80,8 @@
     const dmg = (A.dmg * (1 + 0.24 * arm) + inherit) * aff * (1 + (G.munitionsBoost || 0));
     const gHp = (kind !== 'heli' && kind !== 'jet' && cm.groundHpMul) ? cm.groundHpMul : 1;
     const hp = Math.round(A.hp * (1 + 0.20 * arm) * gHp);
-    return { A, arm, aff, dmg, hp, rate: A.rate * (1 + 0.06 * arm) };
+    const pierce = (A.pierceAt3 && arm >= 3) ? A.pierceAt3 : (A.pierce || 0);
+    return { A, arm, aff, dmg, hp, rate: A.rate * (1 + 0.06 * arm), pierce };
   }
   const chargeMul = () => 1 + 0.08 * (E.meta.up.strike || 0);  // Signal Flare upgrade
   const ARMY_DMG = 0.08;
@@ -96,7 +97,7 @@
   const stageIdx = () => G.stage % 4;
   const loopMul = () => Math.pow(1.85, Math.floor(G.stage / 4));
   const diff = () => (G.stage === 0 ? G.sT * 0.48 : G.stage * 45 + G.sT * 0.9);
-  const HARD = [1.0, 2.25, 3.6, 5.6];
+  const HARD = [1.0, 1.72, 3.1, 5.2];
   const EVO_AT = [[10.5], [26.5], [42.5]];
 
   const offerItem0 = E.offerItem;
@@ -139,7 +140,6 @@
       const m = E.meta, up = m.up || {}, df = E.diffObj(), beta = !!m.beta;
       const diffIdx = Math.max(0, E.DIFFS.findIndex(x => x.k === df.k));
       const cmdr = beta ? E.cmdrObj() : null;
-      const ratio = beta ? E.ratioObj() : null;
       const startVeh = beta ? cmdr.startVeh : (m.kit === 'general' ? 2 : m.kit === 'scout' ? 1 : 0);
       const rawHp = VEH[startVeh].hp + (!beta && m.kit === 'infantry' ? 15 : 0) + 12 * (up.hp || 0);
       const startHp = beta ? Math.round(rawHp * (cmdr.hpMul || 1)) : rawHp;
@@ -149,8 +149,9 @@
       st.rate = +(st.rate * (1 + 0.05 * (up.rate || 0))).toFixed(2);
       G = {
         hero: { x: W / 2, y: 0, hp: startHp, max: startHp, inv: 0, fireCd: 0, flash: 0, tilt: 0, recoil: 0, turAng: -Math.PI / 2, turRec: 0, treadT: 0 },
-        st, df, diffIdx, beta, cmdr, ratio,
+        st, df, diffIdx, beta, cmdr,
         rosterCap: beta ? (cmdr.slotCap + (up.ally || 0)) : 2,
+        squadMode: 'roles', focusTarget: null,
         branches: {}, branchMul: 1, munitionsBoost: 0, fuelBonus: 0,
         jets: [], jetWing: beta && (cmdr.k === 'air' || (m.armory && m.armory.jet > 0)) ? 1 : 0,
         jetCd: beta && cmdr.jetBaseCd ? cmdr.jetBaseCd * 0.65 : (beta && m.armory && m.armory.jet > 0 ? 11 : 0),
@@ -282,6 +283,17 @@
     const right = E.settings.side === 'right';
     return { x: right ? W - 92 : 14, y: H - 110 - E.safeBot, w: 78, h: 78 };
   }
+  function stanceBtnRect() {
+    const br = barrageBtnRect();
+    return { x: br.x, y: br.y - 68, w: br.w, h: 56 };
+  }
+  function toggleSquadMode() {
+    if (!G || !G.beta || G.won || G.rallied) return;
+    G.squadMode = G.squadMode === 'focus' ? 'roles' : 'focus';
+    E.sfx('flip');
+    const isF = G.squadMode === 'focus';
+    E.pop(W / 2, heroY() - 56, isF ? 'SQUAD: FOCUS FIRE!' : 'SQUAD: ROLE TARGETS!', isF ? '#ff9d70' : '#9be0ff', 22);
+  }
   // Where the two gates of a row meet: sliding rows sway, GROW rows lean toward the gate you shoot
   const splitOf = r => W / 2 + (r.slide ? Math.sin(r.ph * 2.1) * 42 * r.slide : 0) + (r.shift || 0);
   // Strike charge: nothing charges while a strike is still running, and every gain is x0.7 (needs ~1.4x the work)
@@ -367,7 +379,7 @@
     else if (K.betaFuel) v = 1;
     else if (kind === 'rate') v = E.pick(late ? [-15, -10, -5, 5] : [-10, -10, -5, 5]);
     else if (kind === 'dmg') v = E.pick(late ? [-3, -2, -1, 1] : [-2, -2, -1, 1]) * (1 + tier);
-    else if (kind === 'pierce') v = E.pick([-1, 0]);
+    else if (kind === 'pierce') v = E.pick([0, 0, 1]);
     else if (kind === 'armyAdd') v = E.pick([-20, -10, 10, 20]);
     else if (kind === 'armyMul') v = E.pick([1, 1, 2]);
     else v = E.pick(late ? [0.8, 0.8, 0.9, 1.0] : [0.8, 0.9, 1.0, 1.1]);
@@ -394,10 +406,10 @@
     return { kind: 'breach', breach: 1, heavy: heavy ? 1 : 0, hp, max: hp, dmg, broken: false, bonus, bump: 0 };
   }
   function pickRosterKind() {
-    const rw = (G.ratio && G.ratio.w) || { rifle: 2, rocket: 2, tank: 2, bike: 2, jeep: 2, heli: 2 };
+    const bw = (G.cmdr && G.cmdr.bias) || { rifle: 2, rocket: 2, tank: 2, bike: 2, jeep: 2, heli: 2 };
     const aff = (G.cmdr && G.cmdr.aff) || {};
     const keys = ['rifle', 'rocket', 'tank', 'bike', 'jeep', 'heli'];
-    const weights = keys.map(k => (rw[k] || 1) * (aff[k] || 1) * (k === 'heli' && G.stage === 0 && (!G.cmdr || G.cmdr.k !== 'air') ? 0.45 : 1));
+    const weights = keys.map(k => (bw[k] || 1) * (aff[k] || 1) * (k === 'heli' && G.stage === 0 && (!G.cmdr || G.cmdr.k !== 'air') ? 0.45 : 1));
     const tot = weights.reduce((a, b) => a + b, 0);
     let r = E.rnd() * tot;
     for (let i = 0; i < keys.length; i++) { r -= weights[i]; if (r <= 0) return keys[i]; }
@@ -430,7 +442,7 @@
       return;
     }
     let pool = n < 1 ? ['shots', 'rate', 'dmg'] : n < 5 ? ['shots', 'rate', 'dmg', 'ally'] : ['shots', 'rate', 'dmg', 'ally', 'mult'];
-    if (n >= 3 && E.rnd() < 0.3) pool.push('pierce'); // pierce gates are rare
+    if (n >= 2 && E.rnd() < 0.48) pool.push('pierce'); // reliable pierce gates from early run
     { const open = pool.filter(k => !capOf(k)); if (open.length >= 2) pool.splice(0, pool.length, ...open); }
     const a = E.pick(pool); let b = E.pick(pool); let guard = 0; while (b === a && guard++ < 10) b = E.pick(pool);
     const slide = G.stage >= 1 && !G.rallied && E.rnd() < 0.22 ? (E.rnd() < .5 ? 1 : -1) : 0;
@@ -885,6 +897,7 @@
       { label: '+25 ARMY', sub: 'Reinforce your clay army', cost: 26, ok: () => g.rallied, buy: () => { g.army = Math.min(MAX_ARMY, g.army + 25); } },
       { label: 'Field repair', sub: 'Restore 60% HP & heal the team', cost: 18, ok: () => g.hero.hp < g.hero.max, buy: () => { g.hero.hp = Math.min(g.hero.max, g.hero.hp + g.hero.max * .6); for (const a of g.allies) a.hp = a.max; } },
       { label: '+1 SHOT', sub: 'One more bullet per volley', cost: 36, ok: () => g.st.shots < capS(), buy: () => { g.st.shots = Math.min(capS(), g.st.shots + 1); } },
+      { label: 'AP Rounds (+1 Pierce)', sub: 'Lead Rig shots punch through +1 more enemy', cost: 30, col: '#b07bff', ok: () => g.st.pierce < 4, buy: () => { g.st.pierce = Math.min(4, g.st.pierce + 1); } },
       { label: '+30% FIRE RATE', sub: 'Up to your gun ceiling', cost: 28, ok: () => g.st.rate < capR(), buy: () => { g.st.rate = Math.min(capR(), g.st.rate * 1.3); } },
       { label: '+30% DAMAGE', sub: 'Up to your gun ceiling', cost: 28, ok: () => g.st.dmg < capD(), buy: () => { g.st.dmg = Math.min(capD(), g.st.dmg * 1.3); } },
       { label: 'Evolve gun now', sub: 'Raises gun ceiling + Clay Surge', cost: 56, ok: () => g.gun < 4, buy: () => evolve('gun') },
@@ -975,26 +988,170 @@
     // Roadside props are not reshuffled here (they used to swap in place); the new stage's props roll in as old ones scroll off.
   }
 
-  // ---------- Beta Mode: 7 Tactical Unit Archetypes AI, Separation Physics & Jet Sorties ----------
+  // ---------- Beta Mode: 7 Tactical Unit Archetypes AI, Auto-Dodge, Role/Focus Targeting & Separation Physics ----------
   const UNIT_RAD = { rifle: 19, rocket: 21, bike: 24, jeep: 28, tank: 34, heli: 36 };
+  function pickFocusTarget(hy) {
+    const g = G, h = g.hero;
+    if (g.boss && g.boss.hp > 0) {
+      const liveTw = g.boss.towers && g.boss.towers.filter(tw => tw.hp > 0);
+      if (liveTw && liveTw.length) {
+        return liveTw.slice().sort((a, b) => Math.abs((g.boss.x + a.ox) - h.x) - Math.abs((g.boss.x + b.ox) - h.x))
+          .map(tw => ({ x: g.boss.x + tw.ox, y: g.boss.y + tw.oy, r: tw.r || 28, hp: tw.hp, max: tw.max, z: 0 }))[0];
+      }
+      return g.boss;
+    }
+    let best = null, bestScore = 1e9;
+    for (const e of g.enemies) {
+      if (e.hp <= 0 || e.y < 10 || e.y > hy + 24) continue;
+      const score = Math.abs(e.x - h.x) * 1.45 + Math.max(0, hy - e.y) * 0.42 - (e.max > 120 ? 36 : 0);
+      if (score < bestScore) { bestScore = score; best = e; }
+    }
+    return best;
+  }
+  function pickBetaTarget(a, focusTgt) {
+    const g = G;
+    if (g.squadMode === 'focus') return focusTgt;
+    const cands = g.enemies.filter(e => e.hp > 0 && e.y > 0 && e.y < a.y + 45);
+    if (a.kind === 'rifle') {
+      const gateAhead = g.rows.some(r => !r.used && r.y > 30 && r.y < a.y - 36);
+      let near = null, nd = 1e9;
+      for (const e of cands) {
+        const pri = (e.kind === 'runner' || e.kind === 'bombcart') ? 0.72 : 1;
+        const d = Math.hypot(e.x - a.x, e.y - a.y) * pri;
+        if (d < nd) { nd = d; near = e; }
+      }
+      if (gateAhead && (!near || nd > 175)) return null; // keep firing straight up into approaching gates!
+      return near || g.boss;
+    }
+    if (a.kind === 'rocket') {
+      if (g.boss && g.boss.hp > 0 && cands.every(e => e.kind !== 'brute' && e.kind !== 'apc' && e.kind !== 'shield')) return g.boss;
+      let best = null, bestW = -1;
+      for (const e of cands) {
+        const w = e.max * (e.kind === 'brute' || e.kind === 'apc' || e.kind === 'shield' ? 1.65 : 1);
+        if (w > bestW) { bestW = w; best = e; }
+      }
+      return best || g.boss;
+    }
+    if (a.kind === 'tank') {
+      let best = null, bestScore = -1;
+      for (const e of cands) {
+        let cluster = 1;
+        for (const o of cands) if (o !== e && Math.hypot(o.x - e.x, o.y - e.y) < 82) cluster++;
+        const sc = cluster * 100 + e.max * 0.35;
+        if (sc > bestScore) { bestScore = sc; best = e; }
+      }
+      return best || g.boss;
+    }
+    if (a.kind === 'bike') {
+      let best = null, bd = 1e9;
+      for (const e of cands) {
+        const spec = (e.kind === 'sniper' || e.kind === 'medic' || e.kind === 'bombcart' || e.kind === 'fuel' || e.kind === 'para' || e.kind === 'runner') ? 0.45 : 1;
+        const d = Math.hypot(e.x - a.x, e.y - a.y) * spec;
+        if (d < bd) { bd = d; best = e; }
+      }
+      return best || g.boss;
+    }
+    if (a.kind === 'heli') {
+      let best = null, bd = 1e9;
+      for (const e of cands) {
+        const pri = (e.kind === 'heli' || e.kind === 'mortar' || e.kind === 'sniper' || e.kind === 'medic' || e.kind === 'para') ? 0.42 : 1;
+        const d = Math.hypot(e.x - a.x, e.y - a.y) * pri;
+        if (d < bd) { bd = d; best = e; }
+      }
+      return best || g.boss;
+    }
+    // Support Jeep: closest mid-lane skirmisher
+    let best = null, bd = 1e9;
+    for (const e of cands) { const d = Math.hypot(e.x - a.x, e.y - a.y); if (d < bd) { bd = d; best = e; } }
+    return best || g.boss;
+  }
+  function calcAllyDodge(a, rA) {
+    const g = G;
+    let ex = 0, ey = 0, threat = 0;
+    const isAir = a.kind === 'heli', isTank = a.kind === 'tank';
+    // 1. Red-circle bombs & mortar warnings (everyone dodges!)
+    for (const m of g.marks) {
+      const safeR = m.r + rA + 18;
+      let dx = a.x - m.x, dy = a.y - m.y, d = Math.hypot(dx, dy);
+      if (d < safeR) {
+        if (d < 4) { dx = a.x < W / 2 ? 1 : -1; dy = 0.25; d = Math.hypot(dx, dy); }
+        // Bias away from road walls so a unit never pins itself inside a bomb ring
+        const wallBias = a.x < 78 ? 0.55 : a.x > W - 78 ? -0.55 : 0;
+        const urg = (1.15 - d / safeR + 0.45) * (0.6 + 0.7 * Math.min(1, m.t / Math.max(0.15, m.life)));
+        ex += (dx / d + wallBias) * urg * 2.2;
+        ey += (dy / d) * urg * 1.4;
+        threat = Math.max(threat, urg * 1.6);
+      }
+    }
+    // 2. Incoming enemy projectiles (air helis fly above ground orbs; tanks brace light orbs above 45% HP)
+    if (!isAir && (!isTank || a.hp < a.max * 0.45)) {
+      for (const o of g.orbs) {
+        const v2 = o.vx * o.vx + o.vy * o.vy;
+        if (v2 < 10) continue;
+        const rx = a.x - o.x, ry = a.y - o.y;
+        const tHit = Math.max(0, Math.min(0.62, (rx * o.vx + ry * o.vy) / v2));
+        if (tHit <= 0.01) continue;
+        const cx = o.x + o.vx * tHit, cy = o.y + o.vy * tHit;
+        let dx = a.x - cx, dy = a.y - cy, d = Math.hypot(dx, dy);
+        const pad = rA + 18;
+        if (d < pad) {
+          // Side-step perpendicular to orb velocity (preferring open road side)
+          const sp = Math.sqrt(v2);
+          let px = -o.vy / sp, py = o.vx / sp;
+          if (dx * px + dy * py < 0) { px = -px; py = -py; }
+          if (d < 5 && ((a.x < 80 && px < 0) || (a.x > W - 80 && px > 0))) { px = -px; py = -py; }
+          const urg = (1 - d / pad + 0.45) * (1.15 - tHit);
+          ex += px * urg * 1.9;
+          ey += py * urg * 0.7;
+          threat = Math.max(threat, urg * 1.2);
+        }
+      }
+    }
+    // 3. Approaching bomb carts & close melee rushers (squishy units peel aside!)
+    if (!isAir) {
+      for (const e of g.enemies) {
+        if (e.hp <= 0 || e.kind === 'heli' || e.kind === 'para') continue;
+        const isCart = e.kind === 'bombcart';
+        if (isTank && !isCart) continue;
+        const safeR = isCart ? (rA + e.r + 74) : (rA + e.r + 34);
+        const dx = a.x - e.x, dy = a.y - e.y, d = Math.hypot(dx, dy);
+        if (d < safeR && e.y > a.y - (isCart ? 135 : 82)) {
+          const sx = Math.abs(dx) < 8 ? (a.x < W / 2 ? 1 : -1) : Math.sign(dx);
+          const urg = (1 - d / safeR + 0.35) * (isCart ? 1.8 : 1.0);
+          ex += sx * urg * 1.6;
+          ey += (dy >= 0 ? 0.55 : -0.25) * urg;
+          threat = Math.max(threat, urg);
+        }
+      }
+    }
+    return { ex, ey, threat };
+  }
   function updateBetaAllies(dt, hy) {
     const g = G, h = g.hero, cm = g.cmdr || E.cmdrObj();
     const huntBase = 240 * (cm.huntMul || 1);
+    const focusTgt = pickFocusTarget(hy);
+    g.focusTarget = g.squadMode === 'focus' ? focusTgt : null;
     const claimedGems = new Set(), claimedFoes = new Set();
     let refuelIdx = 0;
 
     for (let i = 0; i < g.allies.length; i++) {
       const a = g.allies[i], sl = allySlot(i), us = unitStats(a.kind);
+      const rA = UNIT_RAD[a.kind] || 20;
       if (a.inv > 0) a.inv -= dt; if (a.hitT > 0) a.hitT -= dt;
+      if (a.dodging > 0) a.dodging = Math.max(0, a.dodging - dt);
+      if (a.dodgePuffCd > 0) a.dodgePuffCd -= dt;
       if (a.rec > 0) a.rec = Math.max(0, a.rec - dt * 14);
       const prevX = a.x, prevY = a.y;
       const homeX = Math.max(40, Math.min(W - 40, h.x + sl.dx));
       const homeY = Math.max(135, Math.min(yMax() + 24, hy + sl.dy));
 
-      // 1. Movement & Role AI
+      // 0. Smart Auto-Dodge check (bombs, incoming orbs, bomb carts & rushers)
+      const dg = !g.won ? calcAllyDodge(a, rA) : { ex: 0, ey: 0, threat: 0 };
+      const isDodging = dg.threat > 0.08;
+
+      // 1. Movement & Role AI (Auto-Dodge overrides formation hold so player focuses on Lead Rig!)
       if (a.kind === 'heli') {
         if (a.state === 'refuel') {
-          // Staggered refuel perches beside Lead Rig so multiple refueling helis never stack!
           const side = (refuelIdx % 2 ? 1 : -1), tier = Math.floor(refuelIdx / 2);
           refuelIdx++;
           const rx = Math.max(52, Math.min(W - 52, h.x + side * (66 + tier * 42)));
@@ -1011,7 +1168,6 @@
           a.bank += (Math.max(-0.22, Math.min(0.22, a.vx * 0.001)) - (a.bank || 0)) * Math.min(1, dt * 10);
           continue; // does not fire while refueling
         }
-        // Patrol overhead with subtle weave while burning fuel
         const sweepX = Math.max(54, Math.min(W - 54, homeX + Math.sin(E.t * 2.0 + i * 2.3) * 66));
         const sweepY = Math.max(115, homeY + Math.cos(E.t * 2.6 + i) * 16);
         a.x += (sweepX - a.x) * Math.min(1, dt * 5.5);
@@ -1023,9 +1179,20 @@
           E.sfx('move');
           continue;
         }
+      } else if (isDodging) {
+        const em = Math.hypot(dg.ex, dg.ey) || 1;
+        const dodgeSpd = a.kind === 'tank' ? 185 : a.kind === 'jeep' ? 245 : 315;
+        a.x = Math.max(38, Math.min(W - 38, a.x + (dg.ex / em) * dodgeSpd * dt));
+        a.y = Math.max(125, Math.min(yMax() + 26, a.y + (dg.ey / em) * dodgeSpd * 0.8 * dt));
+        if (a.dodging <= 0 && (a.dodgePuffCd || 0) <= 0) {
+          E.puff(a.x, a.y + 8, 7, '#e2d2b4', 1);
+          a.dodgePuffCd = 0.55;
+        }
+        a.dodging = 0.24;
       } else if (a.kind === 'bike' || a.kind === 'jeep') {
-        // Hunter & Fetcher AI with target de-duplication + strict bounds & 2.6s tether guardrail
-        const rHunt = (a.kind === 'bike' ? huntBase : huntBase * 0.72);
+        // Hunter & Fetcher AI (tighter to Lead Rig in FOCUS mode, wide prowl in ROLES mode!)
+        const focusTight = g.squadMode === 'focus';
+        const rHunt = (a.kind === 'bike' ? huntBase : huntBase * 0.72) * (focusTight ? 0.45 : 1);
         let tx = homeX, ty = homeY, chasing = false;
         if (a.tetherT > 2.6) {
           a.tetherT = Math.max(0, a.tetherT - dt * 2.5);
@@ -1039,11 +1206,11 @@
           if (bestGem) {
             claimedGems.add(bestGem);
             tx = bestGem.x; ty = bestGem.y; chasing = true;
-          } else if (a.kind === 'bike') {
+          } else if (a.kind === 'bike' && !focusTight) {
             let bestE = null, be = rHunt * 1.15;
             for (const e of g.enemies) {
               if (claimedFoes.has(e) || e.hp <= 0 || e.y < 95 || e.y > hy - 20) continue;
-              const pri = (e.kind === 'sniper' || e.kind === 'mortar' || e.kind === 'bombcart' || e.kind === 'runner') ? 0.65 : 1;
+              const pri = (e.kind === 'sniper' || e.kind === 'medic' || e.kind === 'mortar' || e.kind === 'bombcart' || e.kind === 'runner') ? 0.55 : 1;
               const d = Math.hypot(e.x - a.x, e.y - a.y) * pri;
               if (d < be) { be = d; bestE = e; }
             }
@@ -1056,7 +1223,6 @@
           }
           if (chasing) a.tetherT += dt; else a.tetherT = Math.max(0, a.tetherT - dt * 1.5);
         }
-        // Smoothly steer toward target with a capped physical speed (no teleport-lerp zipping across the road!)
         const txC = Math.max(38, Math.min(W - 38, tx)), tyC = Math.max(110, Math.min(yMax() + 18, ty));
         const ddx = txC - a.x, ddy = tyC - a.y, dd = Math.hypot(ddx, ddy);
         const reconBoost = cm.k === 'recon' ? 1.12 : 1.0;
@@ -1074,22 +1240,24 @@
             E.sfx('gem');
           }
         }
-        if (a.kind === 'jeep' && (a.auxCd -= dt) <= 0 && !g.won) {
-          a.auxCd = 3.2;
-          let healed = false;
-          if (h.hp < h.max) { h.hp = Math.min(h.max, h.hp + h.max * 0.08); healed = true; }
-          for (const o of g.allies) {
-            if (o.hp < o.max && Math.hypot(o.x - a.x, o.y - a.y) < 185) { o.hp = Math.min(o.max, o.hp + o.max * 0.18); healed = true; }
-          }
-          if (healed) {
-            g.repairPulses.push({ x: a.x, y: a.y, t: 0 });
-            E.puff(a.x, a.y, 12, '#a8f0a8', 2);
-          }
-        }
       } else {
         const sp = a.kind === 'tank' ? 6.5 : 10;
         a.x += (homeX - a.x) * Math.min(1, dt * sp);
         a.y += (homeY - a.y) * Math.min(1, dt * sp);
+      }
+
+      // Support Jeep Field Repair pulse (runs even while dodging!)
+      if (a.kind === 'jeep' && (a.auxCd -= dt) <= 0 && !g.won) {
+        a.auxCd = 3.2;
+        let healed = false;
+        if (h.hp < h.max) { h.hp = Math.min(h.max, h.hp + h.max * 0.08); healed = true; }
+        for (const o of g.allies) {
+          if (o.hp < o.max && Math.hypot(o.x - a.x, o.y - a.y) < 185) { o.hp = Math.min(o.max, o.hp + o.max * 0.18); healed = true; }
+        }
+        if (healed) {
+          g.repairPulses.push({ x: a.x, y: a.y, t: 0 });
+          E.puff(a.x, a.y, 12, '#a8f0a8', 2);
+        }
       }
 
       // Pressed clay tread marks behind squad Tanks & Jeeps + velocity-driven banking!
@@ -1102,9 +1270,9 @@
       const maxBank = a.kind === 'heli' ? 0.22 : a.kind === 'bike' ? 0.24 : 0.10;
       a.bank = (a.bank || 0) + (Math.max(-maxBank, Math.min(maxBank, a.vx * 0.0009)) - (a.bank || 0)) * Math.min(1, dt * 11);
 
-      // 2. Role-Distinct Weapon Fire
+      // 2. Role-Distinct Weapon Fire (honors FOCUS vs ROLES stance + natural troop pierce!)
       if (g.won) continue;
-      const aimTgt = g.boss || g.enemies.filter(e => e.hp > 0 && e.y > 0 && e.y < a.y + 40).sort((p, q) => (a.kind === 'rocket' || a.kind === 'tank' ? q.max - p.max : Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y)))[0];
+      const aimTgt = pickBetaTarget(a, focusTgt);
       const wantAng = aimTgt ? Math.atan2(aimTgt.y - a.y, aimTgt.x - a.x) : -Math.PI / 2;
       let da = wantAng - (a.turAng || -Math.PI / 2);
       while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283;
@@ -1114,25 +1282,28 @@
         a.fireCd = 1 / Math.max(0.4, us.rate);
         a.rec = 1;
         if (a.kind === 'rifle') {
-          g.bullets.push({ x: a.x, y: a.y - 14, vx: 0, vy: -900, dmg: us.dmg, pierce: 0, bounce: 0, hitSet: null, kind: 'std', gateBonus: 0.35 });
+          const ang = aimTgt ? Math.atan2(aimTgt.y - a.y, aimTgt.x - a.x) : -Math.PI / 2;
+          g.bullets.push({ x: a.x, y: a.y - 14, vx: Math.cos(ang) * 920, vy: Math.sin(ang) * 920, dmg: us.dmg, pierce: us.pierce, bounce: 0, hitSet: null, kind: 'std', gateBonus: 0.35 });
         } else if (a.kind === 'rocket') {
           const ang = aimTgt ? Math.atan2(aimTgt.y - a.y, aimTgt.x - a.x) : -Math.PI / 2;
-          g.bullets.push({ x: a.x, y: a.y - 16, vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760, dmg: us.dmg, pierce: 0, bounce: 0, hitSet: null, kind: 'rocket', splash: 58, antiArmor: 1.35 });
+          g.bullets.push({ x: a.x, y: a.y - 16, vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760, dmg: us.dmg, pierce: us.pierce, bounce: 0, hitSet: null, kind: 'rocket', splash: 64, antiArmor: 1.4 });
         } else if (a.kind === 'tank') {
           if (aimTgt) {
             const bigAoe = cm.k === 'armor' ? 1 : 0;
             g.shells.push({ x: a.x, y: a.y - 16, tx: aimTgt.x, ty: aimTgt.y + 10, t: 0, life: 0.44, dmg: us.dmg * 1.45, big: bigAoe });
           } else {
-            g.bullets.push({ x: a.x, y: a.y - 20, vx: 0, vy: -860, dmg: us.dmg, pierce: 1, bounce: 0, hitSet: null, kind: 'rocket', splash: 46 });
+            g.bullets.push({ x: a.x, y: a.y - 20, vx: 0, vy: -860, dmg: us.dmg, pierce: us.pierce, bounce: 0, hitSet: null, kind: 'rocket', splash: 54 });
           }
         } else if (a.kind === 'bike') {
           const ang = aimTgt ? Math.atan2(aimTgt.y - a.y, aimTgt.x - a.x) : -Math.PI / 2;
-          g.bullets.push({ x: a.x, y: a.y - 12, vx: Math.cos(ang) * 940, vy: Math.sin(ang) * 940, dmg: us.dmg, pierce: 0, bounce: 0, hitSet: null, kind: 'mini' });
+          g.bullets.push({ x: a.x, y: a.y - 12, vx: Math.cos(ang) * 940, vy: Math.sin(ang) * 940, dmg: us.dmg, pierce: us.pierce, bounce: 0, hitSet: null, kind: 'mini' });
         } else if (a.kind === 'jeep') {
           const ang = aimTgt ? Math.atan2(aimTgt.y - a.y, aimTgt.x - a.x) : -Math.PI / 2;
-          g.bullets.push({ x: a.x, y: a.y - 14, vx: Math.cos(ang) * 920, vy: Math.sin(ang) * 920, dmg: us.dmg, pierce: 0, bounce: 0, hitSet: null, kind: 'mini' });
+          g.bullets.push({ x: a.x, y: a.y - 14, vx: Math.cos(ang) * 920, vy: Math.sin(ang) * 920, dmg: us.dmg, pierce: us.pierce, bounce: 0, hitSet: null, kind: 'mini' });
         } else if (a.kind === 'heli') {
-          for (const ox of [-14, 14]) g.bullets.push({ x: a.x + ox, y: a.y - 12, vx: 0, vy: -960, dmg: us.dmg * 0.65, pierce: 1, bounce: 0, hitSet: null, kind: 'mini' });
+          const ang = aimTgt ? Math.atan2(aimTgt.y - a.y, aimTgt.x - a.x) : -Math.PI / 2;
+          const hvx = Math.cos(ang) * 960, hvy = Math.sin(ang) * 960;
+          for (const ox of [-14, 14]) g.bullets.push({ x: a.x + ox, y: a.y - 12, vx: hvx, vy: hvy, dmg: us.dmg * 0.65, pierce: us.pierce, bounce: 0, hitSet: null, kind: 'mini' });
           if ((a.auxCd -= 1 / Math.max(0.4, us.rate)) <= 0 && aimTgt) {
             a.auxCd = 1.4;
             g.homers.push({ x: a.x, y: a.y - 14, vx: E.rr(-80, 80), vy: -420, t: 0, life: 1.5, dmg: us.dmg * 1.9, nonSpecial: 1 });
@@ -1141,12 +1312,11 @@
       }
     }
 
-    // 3. Soft-body 2D separation solver (2 passes) so units NEVER stack on each other or on the Lead Rig!
+    // 3. Soft-body 2D separation solver (2 passes) — teammates politely yield to actively dodging allies!
     const heroGround = g.veh < 4, heroR = VEH[g.veh].r + 14;
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < g.allies.length; i++) {
         const a = g.allies[i], airA = a.kind === 'heli', rA = UNIT_RAD[a.kind] || 20;
-        // Separate ground units from the Lead Rig
         if (!airA && heroGround) {
           let dx = a.x - h.x, dy = a.y - hy, d = Math.hypot(dx, dy);
           const minD = rA + heroR;
@@ -1156,7 +1326,6 @@
             a.x += (dx / d) * push; a.y += (dy / d) * push;
           }
         }
-        // Separate unit-to-unit (ground vs ground, air vs air)
         for (let j = i + 1; j < g.allies.length; j++) {
           const b = g.allies[j], airB = b.kind === 'heli';
           if (airA !== airB) continue;
@@ -1164,10 +1333,13 @@
           let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
           if (d < minD) {
             if (d < 0.01) { dx = (j % 2 ? 1 : -1); dy = 0.35; d = Math.hypot(dx, dy); }
-            const push = (minD - d) * 0.52;
+            const push = (minD - d) * 0.55;
             const nx = dx / d, ny = dy / d;
-            a.x -= nx * push; a.y -= ny * push;
-            b.x += nx * push; b.y += ny * push;
+            const dA = a.dodging > 0, dB = b.dodging > 0;
+            const wA = (dA && !dB) ? 0.15 : (!dA && dB) ? 0.85 : 0.5;
+            const wB = 1 - wA;
+            a.x -= nx * push * wA * 2; a.y -= ny * push * wA * 2;
+            b.x += nx * push * wB * 2; b.y += ny * push * wB * 2;
           }
         }
         a.x = Math.max(36, Math.min(W - 36, a.x));
@@ -1246,6 +1418,9 @@
     // command ability hotkey
     if ((E.keyPressed('Space') || E.keyPressed('ShiftLeft') || E.keyPressed('ShiftRight') || E.keyPressed('KeyE') || E.keyPressed('Pad2') || E.keyPressed('Pad5')) && g.charge >= 100) {
       triggerBarrage();
+    }
+    if (g.beta && !g.rallied && (E.keyPressed('KeyF') || E.keyPressed('KeyT') || E.keyPressed('Pad3'))) {
+      toggleSquadMode();
     }
 
     // move & steering bank
@@ -1449,8 +1624,8 @@
       if ((g.waveT -= dt) <= 0) {
         spawnWave();
         const dWave = g.df ? g.df.wave : 1;
-        const minW = Math.max(0.55, (1.15 - g.stage * 0.18) * dWave);
-        const baseW = Math.max(minW, ((1.75 - g.stage * 0.24) - st * 0.011) * dWave);
+        const minW = Math.max(0.62, (1.18 - g.stage * 0.16) * dWave);
+        const baseW = Math.max(minW, ((1.78 - g.stage * 0.19) - st * 0.01) * dWave);
         g.waveT = baseW;
       }
       if (st < MARCH - 4 && ((g.specT = (g.specT === undefined ? 10 : g.specT) - dt) <= 0)) {
@@ -1826,7 +2001,7 @@
       if (md < m.r + V.r * .5 && !V.fly) hurt(m.dmg * V.take);
       else if (V.fly && md < m.r * .6) hurt(m.dmg * V.take * .5);
       if (g.army > 0 && g.box && m.x + m.r > g.box.x0 && m.x - m.r < g.box.x1 && m.y + m.r > g.box.y0 && m.y - m.r < g.box.y1) armyLoss(Math.ceil(g.army * 0.1) + 2, m.x, m.y);
-      for (let j = g.allies.length - 1; j >= 0; j--) if (Math.hypot(g.allies[j].x - m.x, g.allies[j].y - m.y) < m.r + 8) allyHurt(j, m.dmg);
+      for (let j = g.allies.length - 1; j >= 0; j--) if (Math.hypot(g.allies[j].x - m.x, g.allies[j].y - m.y) < m.r + (g.beta ? 3 : 8)) allyHurt(j, m.dmg);
     }
 
     // boss
@@ -3373,6 +3548,21 @@
         ctx.restore();
       }
     }
+    // Beta Mode: Crisp pulsing target reticle when Squad Stance is FOCUS FIRE
+    if (g.beta && g.squadMode === 'focus' && g.focusTarget && g.focusTarget.hp > 0) {
+      const ft = g.focusTarget, fy = ft.y - (ft.z || 0), fr = (ft.r || (ft.w ? ft.w * 0.35 : 24)) + 10 + Math.sin(E.t * 9) * 3;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,115,65,.92)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(ft.x, fy, fr, 0, 7); ctx.stroke();
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2 + E.t * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(ft.x + Math.cos(a) * (fr - 5), fy + Math.sin(a) * (fr - 5));
+        ctx.lineTo(ft.x + Math.cos(a) * (fr + 6), fy + Math.sin(a) * (fr + 6));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     // Beta Mode: High-speed Clay Strike Jet Sorties streaking overhead!
     if (g.beta && g.jets.length) for (const j of g.jets) drawClayJet(ctx, j);
     for (const sh of g.shells) {
@@ -3582,6 +3772,14 @@
       }
     }
 
+    // Beta Mode: Squad Tactical Stance button (ROLES vs FOCUS) perched neatly above Command Strike!
+    if (g.beta && !g.rallied) {
+      const sr = stanceBtnRect(), isFocus = g.squadMode === 'focus';
+      E.buttons.push({ id: 'stance', ...sr, pad: 4, onUp: toggleSquadMode });
+      E.clayRect(sr.x, sr.y, sr.w, sr.h, 16, isFocus ? '#d45a36' : '#3d7fa8', isFocus ? '#8c321a' : '#255270', 'rgba(255,252,240,.42)');
+      E.text(isFocus ? '◎ FOCUS' : '✦ ROLES', sr.x + sr.w / 2, sr.y + 20, 12.5, '#fffdf4', 'center', 900);
+      E.text(isFocus ? 'MY LANE' : 'OWN TGT', sr.x + sr.w / 2, sr.y + 39, 9.5, isFocus ? '#ffe3cc' : '#d6f0ff', 'center', 800);
+    }
     // Tactile Command Strike thumb button (label matches equipped Toy Box strike!)
     const br = barrageBtnRect(), ready = g.charge >= 100, st = E.strikeObj();
     E.buttons.push({ id: 'barrage', ...br, onUp: triggerBarrage });
