@@ -9,11 +9,19 @@ const E = (() => {
   const E = { W, get H() { return H; }, ctx, cv, t: 0, tick: 0, game: null, menu: null, scene: 'launch',
     version: '__VERSION__', cache: '__CACHE__',
     perf: { avg: 0, max: 0, last: 0, samples: [] },
-    settings: { stick: 'floating', stickSize: 1, side: 'right', sfx: 0.7, bgm: 0.3, track: 'auto' } };
+    settings: { stick: 'floating', stickSize: 1, side: 'right', sfx: 0.7, bgm: 0.3, track: 'auto', speed: 1 } };
   try { Object.assign(E.settings, JSON.parse(localStorage.getItem('claybrigade.settings') || '{}')); } catch (e) {}
   if (typeof E.settings.bgm !== 'number') E.settings.bgm = 0.3;
   if (!E.settings.track) E.settings.track = 'auto';
-  E.saveSettings = () => { try { localStorage.setItem('claybrigade.settings', JSON.stringify(E.settings)); } catch (e) {} };
+  E.settings.speed = E.settings.speed === 2 ? 2 : 1;
+  E.testMode = false;
+  E.saveSettings = () => { if (E.testMode) return; try { localStorage.setItem('claybrigade.settings', JSON.stringify(E.settings)); } catch (e) {} };
+  E.toggleSpeed = () => {
+    E.settings.speed = E.settings.speed === 2 ? 1 : 2;
+    E.saveSettings();
+    E.sfx('flip');
+    if (E.scene === 'play') E.pop(W / 2, H * 0.36, E.settings.speed === 2 ? 'SPEED 2× ▸▸' : 'SPEED 1×', E.settings.speed === 2 ? '#ffe875' : '#e8e0cc', 24);
+  };
 
   // ---------- persistent meta progression (Toy Box, Difficulty Tiers & Field Guide) ----------
   const META_DEF = () => ({
@@ -55,7 +63,7 @@ const E = (() => {
       if (!Array.isArray(E.meta.missions) || E.meta.missions.length !== 3) E.meta.missions = [0, 0, 0];
     }
   } catch (e) {}
-  E.saveMeta = () => { try { localStorage.setItem('claybrigade.meta', JSON.stringify(E.meta)); } catch (e) {} };
+  E.saveMeta = () => { if (E.testMode) return; try { localStorage.setItem('claybrigade.meta', JSON.stringify(E.meta)); } catch (e) {} };
   E.DIFFS = [
     { k: 'recruit',   name: 'Recruit',     badge: '★',   col: '#6b8c42', hp: 1.0,  wave: 1.0,  coins: 1.0, angry: 0.50, gate: 1.0,  desc: 'Standard campaign · 1.0× coins', req: () => true, reqTxt: '' },
     { k: 'veteran',   name: 'Veteran',     badge: '★★',  col: '#3d8ed9', hp: 1.38, wave: 0.88, coins: 1.4, angry: 0.60, gate: 1.18, desc: 'Laser Spotters & Repair Jeeps · 1.4× coins', req: () => E.meta.bestStage >= 2 || E.meta.clears >= 1, reqTxt: 'Reach Stage 2 or clear Recruit' },
@@ -140,29 +148,42 @@ const E = (() => {
   ];
   E.META_UPS.forEach(u => { u.max = u.costs.length; });
 
-  // ---------- Beta Mode: Doctrine & Roster (Commanders, 7 Unit Archetypes, Armory Investments) ----------
+  // ---------- Beta Mode: Doctrine & Roster (Commanders, 7 Unit Archetypes, 10-Rank Armory Investments) ----------
   E.ARCHETYPES = {
-    rifle:  { k: 'rifle',  name: 'Rifle Squad',    short: 'RIFLE',  icon: 'smg_0',      col: '#7a9a4a', slot: 1,   hp: 52,  dmg: 10,  rate: 3.0, pierce: 1, pierceAt3: 2, costs: [30, 55, 95, 150, 220],  desc: 'Piercing lane DPS & +35% gate charge (Pierce 2 at Lv 3)' },
-    rocket: { k: 'rocket', name: 'Rocket Squad',   short: 'ROCKET', icon: 'rocket_0',   col: '#c95c3c', slot: 1,   hp: 40,  dmg: 28,  rate: 0.95,pierce: 0, costs: [35, 65, 110, 175, 250], desc: 'Splash anti-armor & boss volleys (+35% vs heavy)' },
-    tank:   { k: 'tank',   name: 'Clay Tank',      short: 'TANK',   icon: 'tank_n',     col: '#6b8540', slot: 2,   hp: 190, dmg: 38,  rate: 0.85,pierce: 2, costs: [45, 80, 130, 200, 290], desc: 'Blocks orbs (-40% dmg) & fires heavy AOE shells' },
-    bike:   { k: 'bike',   name: 'Recon Bike',     short: 'BIKE',   icon: 'bike_n',     col: '#d99828', slot: 1,   hp: 46,  dmg: 14,  rate: 2.8, pierce: 0, costs: [35, 60, 100, 160, 235], desc: 'Hunts priority specials & scoops coins/XP' },
-    jeep:   { k: 'jeep',   name: 'Support Jeep',   short: 'JEEP',   icon: 'jeep_n',     col: '#5aa864', slot: 1.5, hp: 115, dmg: 16,  rate: 2.3, pierce: 1, costs: [40, 70, 115, 180, 260], desc: 'Piercing MG skirmisher + Field Repair pulses' },
-    heli:   { k: 'heli',   name: 'Attack Heli',    short: 'HELI',   icon: 'heli_s',     col: '#3d8ed9', slot: 2,   hp: 135, dmg: 20,  rate: 3.2, pierce: 1, pierceAt3: 2, costs: [50, 90, 145, 220, 320], desc: 'Twin piercing guns + homing rockets · refuel loop' },
-    jet:    { k: 'jet',    name: 'Strike Jet',     short: 'JET',    icon: 'bomber_34',  col: '#8a5cc4', slot: 0,   hp: 999, dmg: 52,  rate: 1.0, pierce: 0, costs: [60, 105, 165, 245, 350],desc: 'Unlocks & scales high-speed carpet strafe sorties' },
+    rifle:  { k: 'rifle',  name: 'Rifle Squad',    short: 'RIFLE',  icon: 'smg_0',      col: '#7a9a4a', slot: 1,   hp: 64,  dmg: 11,  rate: 3.0, pierce: 1, costs: [30, 50, 80, 120, 170, 230, 300, 380, 480, 600],  desc: 'Piercing lane DPS & +35% gate charge (Prc 2@Lv3, 3@Lv7)' },
+    rocket: { k: 'rocket', name: 'Rocket Squad',   short: 'ROCKET', icon: 'rocket_0',   col: '#c95c3c', slot: 1,   hp: 52,  dmg: 30,  rate: 0.95,pierce: 0, costs: [35, 60, 95, 140, 195, 260, 340, 430, 540, 670],  desc: 'Anti-armor splash rockets (Wide AOE@Lv3, Cluster@Lv6)' },
+    tank:   { k: 'tank',   name: 'Clay Tank',      short: 'TANK',   icon: 'tank_n',     col: '#6b8540', slot: 2,   hp: 235, dmg: 40,  rate: 0.85,pierce: 2, costs: [45, 75, 115, 165, 225, 300, 390, 490, 610, 750], desc: 'Heavy AOE shells & Lead Rig armor aura (+AOE@Lv4/8)' },
+    bike:   { k: 'bike',   name: 'Recon Bike',     short: 'BIKE',   icon: 'bike_n',     col: '#d99828', slot: 1,   hp: 58,  dmg: 15,  rate: 2.8, pierce: 0, costs: [35, 55, 85, 125, 175, 235, 310, 395, 500, 620],  desc: 'Hunts specials & loot · Bouncing SMG (Bnc 1@Lv2, 2@Lv6)' },
+    jeep:   { k: 'jeep',   name: 'Support Jeep',   short: 'JEEP',   icon: 'jeep_n',     col: '#5aa864', slot: 1.5, hp: 145, dmg: 17,  rate: 2.3, pierce: 1, costs: [40, 65, 100, 145, 200, 270, 350, 445, 560, 700], desc: 'Piercing MG + Field Repair (Bounce@Lv4, +Heal@Lv7)' },
+    heli:   { k: 'heli',   name: 'Attack Heli',    short: 'HELI',   icon: 'heli_s',     col: '#3d8ed9', slot: 2,   hp: 165, dmg: 22,  rate: 3.2, pierce: 1, costs: [50, 85, 130, 185, 250, 330, 425, 535, 665, 820], desc: 'Twin piercing guns + rockets (Prc 2@Lv3, Twin Salvo@Lv7)' },
+    jet:    { k: 'jet',    name: 'Strike Jet',     short: 'JET',    icon: 'bomber_34',  col: '#8a5cc4', slot: 0,   hp: 999, dmg: 56,  rate: 1.0, pierce: 0, costs: [60, 95, 145, 205, 280, 370, 475, 595, 740, 900], desc: 'Carpet strafe sorties (2-Jet Wing@Lv5)' },
   };
   E.ARCH_ORDER = ['rifle', 'rocket', 'tank', 'bike', 'jeep', 'heli', 'jet'];
   E.ARCH_ORDER.forEach(k => { E.ARCHETYPES[k].max = E.ARCHETYPES[k].costs.length; });
+  E.archBonus = (k, lv) => {
+    lv = lv || 0;
+    const A = E.ARCHETYPES[k] || E.ARCHETYPES.rifle;
+    let pierce = A.pierce || 0, bounce = 0, splash = 0, cluster = 0, twinHomers = 0, extraJets = 0, repairMul = 1;
+    if (k === 'rifle')  { pierce = lv >= 7 ? 3 : lv >= 3 ? 2 : 1; }
+    if (k === 'bike')   { bounce = lv >= 6 ? 2 : lv >= 2 ? 1 : 0; }
+    if (k === 'jeep')   { pierce = lv >= 8 ? 2 : 1; bounce = lv >= 4 ? 1 : 0; repairMul = lv >= 7 ? 1.45 : 1; }
+    if (k === 'rocket') { splash = lv >= 3 ? 86 : 68; cluster = lv >= 6 ? 2 : 0; }
+    if (k === 'tank')   { pierce = 2; splash = lv >= 8 ? 1.4 : lv >= 4 ? 1.24 : 1; }
+    if (k === 'heli')   { pierce = lv >= 3 ? 2 : 1; twinHomers = lv >= 7 ? 1 : 0; }
+    if (k === 'jet')    { extraJets = lv >= 5 ? 1 : 0; }
+    return { pierce, bounce, splash, cluster, twinHomers, extraJets, repairMul };
+  };
 
   E.COMMANDERS = {
     armor: {
       k: 'armor', name: 'Armor Cmdr', short: 'ARMOR', icon: 'tank_n', col: '#6b8540',
       biasTxt: 'Unit Bias: Tanks, Rockets & Jeeps', biasShort: 'Tanks & Rockets',
-      rule: 'Tanks cost 1.5 slots, +35% Tank AOE/DMG, −25% incoming dmg',
+      rule: '5 rear slots, start w/ 2 Tanks, +35% Tank DMG/AOE, −25% dmg taken',
       trade: 'Trade-off: −16% movement speed',
-      startVeh: 2, startSquad: ['tank', 'rifle'],
-      slotCap: 7, moveMul: 0.84, takeMul: 0.75, hpMul: 1.15, gateMul: 1.0, rallyMul: 1.0,
+      startVeh: 2, startSquad: ['tank', 'tank'],
+      slotCap: 5, moveMul: 0.84, takeMul: 0.75, hpMul: 1.15, gateMul: 1.0, rallyMul: 1.0,
       huntMul: 1.0, magMul: 1.0, coinMul: 1.0, cannonMul: 1.2, fuelMul: 1.0, refuelMul: 1.0, jetBaseCd: 0,
-      tankSlot: 1.5,
+      tankSlot: 1,
       bias: { rifle: 1.5, rocket: 3.0, tank: 5.5, bike: 1.0, jeep: 2.2, heli: 1.0 },
       aff: { rifle: 0.95, rocket: 1.0, tank: 1.35, bike: 0.9, jeep: 1.1, heli: 0.95, jet: 1.0 },
       favBranch: ['flak', 'mortar'], favTypes: ['fire', 'rifle'],
@@ -170,12 +191,12 @@ const E = (() => {
     infantry: {
       k: 'infantry', name: 'Infantry Cmdr', short: 'INFANTRY', icon: 'rocket_0', col: '#c95c3c',
       biasTxt: 'Unit Bias: Rifle & Rocket Squads', biasShort: 'Rifles & Rockets',
-      rule: '+4 roster cap, +35% gate flip & +40% rally, +30% Rifle/Rocket',
+      rule: '7 rear slots (easy merges), +35% gate flip & +40% S4 growth, +32% Rifle/Rocket',
       trade: 'Trade-off: −20% lead cannon burst',
-      startVeh: 0, startSquad: ['rifle', 'rifle', 'rifle', 'rocket'],
-      slotCap: 11, moveMul: 1.04, takeMul: 1.0, hpMul: 1.0, gateMul: 1.35, rallyMul: 1.4,
+      startVeh: 0, startSquad: ['rifle', 'rifle', 'rocket'],
+      slotCap: 7, moveMul: 1.04, takeMul: 1.0, hpMul: 1.0, gateMul: 1.35, rallyMul: 1.4,
       huntMul: 1.0, magMul: 1.05, coinMul: 1.0, cannonMul: 0.8, fuelMul: 1.0, refuelMul: 1.0, jetBaseCd: 0,
-      tankSlot: 2,
+      tankSlot: 1,
       bias: { rifle: 5.5, rocket: 4.5, tank: 1.0, bike: 1.5, jeep: 1.8, heli: 1.0 },
       aff: { rifle: 1.32, rocket: 1.32, tank: 0.85, bike: 1.0, jeep: 1.05, heli: 0.9, jet: 0.95 },
       favBranch: ['flak', 'cluster'], favTypes: ['tesla', 'fire'],
@@ -183,12 +204,12 @@ const E = (() => {
     recon: {
       k: 'recon', name: 'Recon Cmdr', short: 'RECON', icon: 'bike_n', col: '#d99828',
       biasTxt: 'Unit Bias: Recon Bikes & Repair Jeeps', biasShort: 'Bikes & Jeeps',
-      rule: '+55% Bike/Jeep hunt & fetch range, +35% flank DMG, +20% coins',
+      rule: '6 rear slots, start w/ 2 Bikes + Jeep, +55% hunt range, +20% coins',
       trade: 'Trade-off: −20% lead max HP',
       startVeh: 1, startSquad: ['bike', 'bike', 'jeep'],
-      slotCap: 8, moveMul: 1.08, takeMul: 1.0, hpMul: 0.8, gateMul: 1.05, rallyMul: 1.05,
+      slotCap: 6, moveMul: 1.08, takeMul: 1.0, hpMul: 0.8, gateMul: 1.05, rallyMul: 1.05,
       huntMul: 1.55, magMul: 1.45, coinMul: 1.2, cannonMul: 1.0, fuelMul: 1.0, refuelMul: 1.0, jetBaseCd: 0,
-      tankSlot: 2,
+      tankSlot: 1,
       bias: { rifle: 1.8, rocket: 1.2, tank: 1.0, bike: 5.5, jeep: 4.5, heli: 1.4 },
       aff: { rifle: 0.9, rocket: 0.95, tank: 0.85, bike: 1.38, jeep: 1.32, heli: 1.05, jet: 1.05 },
       favBranch: ['rail', 'cluster'], favTypes: ['ice', 'tesla'],
@@ -196,12 +217,12 @@ const E = (() => {
     air: {
       k: 'air', name: 'Air Wing Cmdr', short: 'AIR WING', icon: 'heli_s', col: '#3d8ed9',
       biasTxt: 'Unit Bias: Attack Helis, Jets & Rockets', biasShort: 'Helis & Jets',
-      rule: 'Jet sorties from S1, +40% Air DMG, +35% fuel & fast refuel',
-      trade: 'Trade-off: −2 cap, −15% ground HP',
-      startVeh: 0, startSquad: ['heli', 'rifle'],
-      slotCap: 6, moveMul: 1.05, takeMul: 1.0, hpMul: 0.95, gateMul: 1.0, rallyMul: 1.1,
+      rule: '5 rear slots, start w/ 2 Helis & S1 Jet sorties, +40% Air DMG & fuel',
+      trade: 'Trade-off: −12% lead max HP',
+      startVeh: 0, startSquad: ['heli', 'heli'],
+      slotCap: 5, moveMul: 1.05, takeMul: 1.0, hpMul: 0.88, gateMul: 1.0, rallyMul: 1.1,
       huntMul: 1.1, magMul: 1.1, coinMul: 1.05, cannonMul: 1.0, fuelMul: 1.35, refuelMul: 1.45, jetBaseCd: 9.0,
-      groundHpMul: 0.85, tankSlot: 2,
+      tankSlot: 1,
       bias: { rifle: 1.5, rocket: 2.5, tank: 1.0, bike: 1.8, jeep: 1.8, heli: 5.5 },
       aff: { rifle: 0.88, rocket: 1.0, tank: 0.85, bike: 0.95, jeep: 0.95, heli: 1.4, jet: 1.45 },
       favBranch: ['rail', 'cluster'], favTypes: ['tesla', 'ice'],
@@ -681,7 +702,7 @@ const E = (() => {
   function menuActivate(i, viaTouch) {
     const m = E.menu; if (!m) return; const it = m.items[i]; if (!it || it.disabled || it.info) return;
     if (performance.now() - m.openedAt < 300) return;
-    if (viaTouch && m.confirmTouch && m.armed !== i) { m.armed = i; m.sel = i; E.sfx('move'); return; }
+    if ((m.confirmAll || (viaTouch && m.confirmTouch)) && m.armed !== i) { m.armed = i; m.sel = i; E.sfx('move'); return; }
     E.sfx('pick'); const act = it.act; E.closeMenu(); act && act();
   }
   function menuTap(x, y) {
@@ -769,7 +790,8 @@ const E = (() => {
       tx = r.x + 48;
     }
     if (m.armed === i) {
-      E.textOutline(m.confirmLabel || 'TAP AGAIN TO PICK', r.x + r.w / 2, r.y + r.h / 2, 22, '#ffe896', '#5a3b08');
+      const cTxt = it.confirmLabel || m.confirmLabel || 'TAP AGAIN TO PICK';
+      E.textOutline(cTxt, r.x + r.w / 2, r.y + r.h / 2, cTxt.length > 22 ? 19 : 22, '#ffe896', '#5a3b08');
       return;
     }
     // Optional right-side price/status pill (for mobile-friendly Armory & Doctrine line items)
@@ -937,10 +959,13 @@ const E = (() => {
     arc: { name: 'Plasma Arc', col: '#ff9642', desc: 'FUSION: explosive lightning chains', fusion: ['tesla', 'fire'] },
   };
   E.PASSIVES = {
-    rate: { name: 'Drill Sergeant', desc: '+20% fire rate' },
-    magnet: { name: 'Magnet', desc: '+60% XP & coin pull range' },
-    gates: { name: 'Lucky Gates', desc: 'Gates charge 25% faster when shot' },
-    armor: { name: 'Clay Shields', desc: '-25% damage taken' },
+    rate:      { name: 'Drill Sergeant',   col: '#d99828', desc: '+20% fire rate' },
+    magnet:    { name: 'Magnet',           col: '#e5b43c', desc: '+60% XP & coin pull range' },
+    gates:     { name: 'Lucky Gates',      col: '#3d8ed9', desc: 'Gates charge 25% faster when shot' },
+    armor:     { name: 'Clay Shields',     col: '#6b8540', desc: '-25% damage taken' },
+    ricochet:  { name: 'Ricochet Rounds',  col: '#58b4e8', desc: 'AOE: Shots bounce +1 foe (Lv 2+: squad bounces too!)', w: 3 },
+    shrapnel:  { name: 'Clay Shrapnel',    col: '#e87838', desc: 'AOE: Defeated foes burst, damaging nearby enemies', w: 3 },
+    shockwave: { name: 'Shockwave Shells', col: '#d9a438', desc: 'AOE: Periodic explosive blast volleys knock back packs', w: 3 },
   };
   E.fusionOf = (a, b) => { for (const k in E.TYPES) { const f = E.TYPES[k].fusion; if (f && ((f[0] === a && f[1] === b) || (f[0] === b && f[1] === a))) return k; } return null; };
   E.offers = (build, opts) => {
@@ -950,7 +975,7 @@ const E = (() => {
     const ownedBase = Object.keys(build.types);
     if (ownedBase.length < (build.maxTypes || 4)) for (const k of ['rifle', 'fire', 'ice', 'tesla']) if (!build.types[k]) pool.push({ kind: 'new', k, w: fav.includes(k) ? 6 : 3 });
     for (const k of ownedBase) if (build.types[k] < 3) pool.push({ kind: 'up', k, w: fav.includes(k) ? 7 : 4 });
-    if (!opts.noPassives) for (const k in E.PASSIVES) if ((build.passives[k] || 0) < 3) pool.push({ kind: 'pas', k, w: 2 });
+    if (!opts.noPassives) for (const k in E.PASSIVES) if ((build.passives[k] || 0) < 3) pool.push({ kind: 'pas', k, w: E.PASSIVES[k].w || 2 });
     if (opts.extra) for (const x of opts.extra) pool.push(x);
     const fus = [];
     if (opts.fusionCards) {
@@ -971,7 +996,7 @@ const E = (() => {
   E.offerItem = (o, build) => {
     if (o.kind === 'new') return { label: 'NEW: ' + E.TYPES[o.k].name, sub: E.TYPES[o.k].desc, col: E.TYPES[o.k].col };
     if (o.kind === 'up') return { label: E.TYPES[o.k].name + ' → Lv ' + (build.types[o.k] + 1) + (build.types[o.k] + 1 === 3 ? ' (MAX, can fuse)' : ''), sub: 'Stronger hits and effects', col: E.TYPES[o.k].col };
-    if (o.kind === 'pas') return { label: E.PASSIVES[o.k].name + ' ' + ((build.passives[o.k] || 0) + 1) + '/3', sub: E.PASSIVES[o.k].desc, col: '#8e846c' };
+    if (o.kind === 'pas') return { label: E.PASSIVES[o.k].name + ' ' + ((build.passives[o.k] || 0) + 1) + '/3', sub: E.PASSIVES[o.k].desc, col: E.PASSIVES[o.k].col || '#8e846c' };
     if (o.kind === 'custom') return { label: o.label, sub: o.sub, col: o.col };
     if (o.kind === 'fuse') return { label: 'FUSE: ' + E.TYPES[o.a].name + ' + ' + E.TYPES[o.b].name + ' → ' + E.TYPES[o.k].name, sub: E.TYPES[o.k].desc, col: E.TYPES[o.k].col };
     return { label: '+30 HP', sub: 'Everything is maxed', col: '#699944' };
@@ -1382,7 +1407,7 @@ const E = (() => {
     });
     E.openMenu({
       title: 'COMMANDER DOCTRINE',
-      sub: 'Built-in unit bias, squad caps, rules & trade-offs',
+      sub: 'Unit bias & rear slots · merge 3 matching troops into ★ → ★★ → ★★★',
       scrollable: true, back: showLaunch, items, itemH: 126, gap: 10,
       footer: { label: 'Back', key: 'B', tone: 'olive', h: 50, act: showLaunch },
     });
@@ -1418,21 +1443,26 @@ const E = (() => {
       const u = E.ARCHETYPES[k];
       const lv = Math.min(u.max, m.armory[k] || 0), maxed = lv >= u.max, cost = maxed ? 0 : u.costs[lv];
       const aff = (cmdr.aff && cmdr.aff[k]) || 1;
-      const gHp = (k !== 'heli' && k !== 'jet' && cmdr.groundHpMul) ? cmdr.groundHpMul : 1;
-      const dNow = Math.round(u.dmg * (1 + 0.24 * lv) * aff);
-      const dNxt = Math.round(u.dmg * (1 + 0.24 * (lv + 1)) * aff);
-      const hNow = Math.round(u.hp * (1 + 0.20 * lv) * gHp);
-      const hNxt = Math.round(u.hp * (1 + 0.20 * (lv + 1)) * gHp);
-      const pNow = (u.pierceAt3 && lv >= 3) ? u.pierceAt3 : (u.pierce || 0);
-      const pNxt = (u.pierceAt3 && lv + 1 >= 3) ? u.pierceAt3 : (u.pierce || 0);
-      const pTxt = pNxt > pNow ? ' · Prc ' + pNow + '→' + pNxt : pNow > 0 ? ' · Prc ' + pNow : '';
+      const dNow = Math.round(u.dmg * (1 + 0.26 * lv) * aff);
+      const dNxt = Math.round(u.dmg * (1 + 0.26 * (lv + 1)) * aff);
+      const rNow = Math.round(lv * 8), rNxt = Math.round((lv + 1) * 8);
+      const bNow = E.archBonus(k, lv), bNxt = E.archBonus(k, Math.min(u.max, lv + 1));
+      let mile = '';
+      if (bNxt.pierce > bNow.pierce) mile = ' · Prc ' + bNow.pierce + '→' + bNxt.pierce;
+      else if (bNxt.bounce > bNow.bounce) mile = ' · Bnc ' + bNow.bounce + '→' + bNxt.bounce;
+      else if (bNxt.cluster > bNow.cluster) mile = ' · +Cluster!';
+      else if (bNxt.twinHomers > bNow.twinHomers) mile = ' · Twin Salvo!';
+      else if (bNxt.extraJets > bNow.extraJets) mile = ' · 2-Jet Wing!';
+      else if (bNxt.repairMul > bNow.repairMul) mile = ' · +45% Heal!';
+      else if (bNxt.splash > bNow.splash) mile = ' · +AOE!';
+      else if (bNow.pierce > 0 || bNow.bounce > 0) mile = (bNow.pierce ? ' · Prc ' + bNow.pierce : '') + (bNow.bounce ? ' · Bnc ' + bNow.bounce : '');
       const syn = aff >= 1.15 ? ' (+' + Math.round((aff - 1) * 100) + '%)' : '';
-      const stars = '★'.repeat(lv) + '☆'.repeat(u.max - lv);
+      const lvTag = 'Lv ' + lv + '/' + u.max;
       const statLine = k === 'jet'
-        ? (maxed ? 'MAX · Strike DMG ' + dNow + ' · +' + (lv * 6) + '% freq' : 'DMG ' + dNow + '→' + dNxt + ' · Freq +' + (lv * 6) + '→' + ((lv + 1) * 6) + '%')
-        : (maxed ? 'MAX · DMG ' + dNow + ' · HP ' + hNow + pTxt : 'DMG ' + dNow + '→' + dNxt + ' · HP ' + hNow + '→' + hNxt + pTxt);
+        ? (maxed ? 'MAX · Strike DMG ' + dNow + ' · 2-Jet Wing' : 'DMG ' + dNow + '→' + dNxt + (mile || ' · Freq +' + rNow + '→' + rNxt + '%'))
+        : (maxed ? 'MAX · DMG ' + dNow + ' · ROF +' + rNow + '%' + mile : 'DMG ' + dNow + '→' + dNxt + ' · ROF +' + rNow + '→' + rNxt + '%' + mile);
       return {
-        label: u.name + '  ' + stars + syn,
+        label: u.name + '  ' + lvTag + syn,
         tag: statLine,
         tagCol: maxed ? '#495d29' : aff >= 1.15 ? '#2d6e28' : '#7a5210',
         sub: u.desc,
@@ -1446,7 +1476,7 @@ const E = (() => {
     });
     Object.assign(menuRef, {
       title: isHero ? 'CHARACTER UPGRADES' : 'ARMY ARMORY',
-      sub: 'Bank: ● ' + m.bank + (isHero ? ' · Lead Rig & permanent run perks' : ' · +24% DMG, +20% HP, +6% ROF per rank'),
+      sub: 'Bank: ● ' + m.bank + (isHero ? ' · Lead Rig & permanent run perks' : ' · 10 Ranks · +26% DMG, +8% ROF & AOE milestones'),
       scrollable: true, scrollY: scrollY || 0, noDelay: !!noDelay,
       back, items, itemH: 82, gap: 9,
       tabs: [
@@ -1618,7 +1648,15 @@ const E = (() => {
     }
     else if (E.scene === 'play') {
       if (E.keyPressed('Escape') | E.keyPressed('Pad9') | E.keyPressed('KeyP')) openPause();
-      else { acc += el; let n = 0; while (acc >= DT && n < 5) { if (E.menu || E.scene !== 'play') { acc = 0; break; } stepSim(); acc -= DT; n++; } if (n >= 5) acc = 0; }
+      else if (E.keyPressed('KeyX') | E.keyPressed('Backquote')) E.toggleSpeed();
+      else {
+        const spd = E.settings.speed === 2 ? 2 : 1;
+        const maxSteps = spd === 2 ? 9 : 5;
+        acc += el * spd;
+        let n = 0;
+        while (acc >= DT && n < maxSteps) { if (E.menu || E.scene !== 'play') { acc = 0; break; } stepSim(); acc -= DT; n++; }
+        if (n >= maxSteps) acc = 0;
+      }
     }
     if (nowPlaying) { nowPlaying.t += el; if (nowPlaying.t >= nowPlaying.life) nowPlaying = null; }
     if (newThreat) { newThreat.t += el; if (newThreat.t >= newThreat.life) newThreat = null; }
@@ -1788,12 +1826,79 @@ const E = (() => {
     E.buttons.push({ id: 'pause', ...r, onUp: openPause });
     E.clayRect(r.x, r.y, r.w, r.h, 14, '#f2e5c9', '#bfa982', 'rgba(255,252,240,.6)');
     ctx.fillStyle = '#3d2e1e'; ctx.fillRect(r.x + 18, r.y + 15, 7, 26); ctx.fillRect(r.x + 31, r.y + 15, 7, 26);
+    // Compact 1x / 2x Speed Toggle button tucked cleanly right below Pause (aligned with the 4 stat chips!)
+    const sr = { x: r.x, y: r.y + 64, w: 56, h: 34 };
+    const fast = E.settings.speed === 2;
+    E.buttons.push({ id: 'speed', ...sr, pad: 4, onUp: E.toggleSpeed });
+    E.clayRect(sr.x, sr.y, sr.w, sr.h, 10, fast ? '#e8b938' : 'rgba(244,232,206,.92)', fast ? '#a87d14' : '#c2ad86', fast ? 'rgba(255,252,240,.48)' : null, false);
+    E.text(fast ? '2× ▸▸' : '1×', sr.x + sr.w / 2, sr.y + sr.h / 2 + 1, fast ? 13 : 14, fast ? '#3b2404' : '#4a3824', 'center', 900);
     if (DEBUG) E.text('sim ' + E.perf.avg.toFixed(2) + ' ms (max ' + E.perf.max.toFixed(1) + ') · draw ' + (E.perf.draw || 0).toFixed(1) + ' ms', 10, H - 12 - E.safeBot, 12, 'rgba(255,248,230,.8)', 'left', 700);
   }
 
-  // ---------- test hook ----------
+  // ---------- hidden test hook & URL scenario loader (for Claude / Gemini & dev playtesting) ----------
+  function parsePairs(str) {
+    const out = {};
+    for (const part of String(str).split(',')) {
+      const p = part.trim(); if (!p) continue;
+      const [k, v] = p.split(':');
+      if (k) out[k.trim()] = v != null ? Number(v) : 1;
+    }
+    return out;
+  }
+  function parseUrlScenario() {
+    try {
+      const sp = new URLSearchParams(location.search);
+      if (sp.has('scenario')) {
+        const raw = sp.get('scenario');
+        return JSON.parse(raw.trim().startsWith('{') ? raw : atob(raw));
+      }
+      if (!sp.has('stage') && !sp.has('squad') && !sp.has('boss') && !sp.has('shop')) return null;
+      const cfg = {};
+      if (sp.has('beta')) cfg.beta = sp.get('beta') !== '0' && sp.get('beta') !== 'false';
+      if (sp.has('cmdr')) cfg.cmdr = sp.get('cmdr');
+      if (sp.has('diff')) cfg.diff = sp.get('diff');
+      if (sp.has('strike')) cfg.strike = sp.get('strike');
+      for (const nk of ['stage', 'sT', 'speed', 'gun', 'veh', 'dmg', 'rate', 'shots', 'pierce', 'bounce', 'coins', 'bank', 'charge', 'slots', 'seed']) {
+        if (sp.has(nk)) cfg[nk] = Number(sp.get(nk));
+      }
+      if (sp.has('boss')) cfg.boss = sp.get('boss') !== '0' && sp.get('boss') !== 'false';
+      if (sp.has('shop')) cfg.shop = sp.get('shop') !== '0' && sp.get('shop') !== 'false';
+      if (sp.has('autopick')) cfg.autopick = sp.get('autopick') !== '0' && sp.get('autopick') !== 'false';
+      if (sp.has('armory')) { const v = sp.get('armory'); cfg.armory = /^\d+$/.test(v) ? Number(v) : parsePairs(v); }
+      if (sp.has('up')) { const v = sp.get('up'); cfg.up = /^\d+$/.test(v) ? Number(v) : parsePairs(v); }
+      if (sp.has('squad')) cfg.squad = sp.get('squad').split(',').map(s => s.trim()).filter(Boolean);
+      if (sp.has('types')) cfg.types = parsePairs(sp.get('types'));
+      if (sp.has('passives')) cfg.passives = parsePairs(sp.get('passives'));
+      if (sp.has('relics')) cfg.relics = sp.get('relics').split(',').map(s => s.trim()).filter(Boolean);
+      if (sp.has('branches')) cfg.branches = sp.get('branches').split(',').map(s => s.trim()).filter(Boolean);
+      return cfg;
+    } catch (e) { console.warn('Scenario parse error:', e); return null; }
+  }
+  function loadScenario(cfg) {
+    if (!cfg || typeof cfg !== 'object') return;
+    E.testMode = true; // isolate test scenario so player's localStorage save is never overwritten
+    const m = E.meta;
+    if (cfg.beta !== undefined) m.beta = !!cfg.beta;
+    else if (cfg.cmdr || cfg.armory || cfg.squad || cfg.branches) m.beta = true;
+    if (cfg.cmdr && E.COMMANDERS[cfg.cmdr]) m.cmdr = cfg.cmdr;
+    if (cfg.diff && E.DIFFS.some(d => d.k === cfg.diff)) { m.diff = cfg.diff; m.diffClears = { recruit: 1, veteran: 1, commander: 1, general: 1 }; }
+    if (cfg.strike && E.STRIKES.some(s => s.k === cfg.strike)) { m.strike = cfg.strike; if (!m.strikes.includes(cfg.strike)) m.strikes.push(cfg.strike); }
+    if (typeof cfg.bank === 'number') m.bank = cfg.bank;
+    if (typeof cfg.armory === 'number') E.ARCH_ORDER.forEach(k => { m.armory[k] = Math.max(0, Math.min(E.ARCHETYPES[k].max, cfg.armory)); });
+    else if (cfg.armory && typeof cfg.armory === 'object') for (const k in cfg.armory) if (E.ARCHETYPES[k]) m.armory[k] = Math.max(0, Math.min(E.ARCHETYPES[k].max, cfg.armory[k]));
+    if (typeof cfg.up === 'number') E.META_UPS.forEach(u => { m.up[u.k] = Math.max(0, Math.min(u.max, cfg.up)); });
+    else if (cfg.up && typeof cfg.up === 'object') for (const u of E.META_UPS) if (cfg.up[u.k] !== undefined) m.up[u.k] = Math.max(0, Math.min(u.max, cfg.up[u.k]));
+    if (cfg.speed === 1 || cfg.speed === 2) E.settings.speed = cfg.speed;
+    if (cfg.autopick !== undefined) E.test.autopick = !!cfg.autopick;
+    if (cfg.seed) E.test.seed = cfg.seed;
+    startRun();
+    if (E.game && E.game.applyScenario) E.game.applyScenario(cfg);
+    return E.test.state();
+  }
   E.test = { autopick: false, seed: 0,
     start(seed) { E.test.seed = seed || 1; startRun(); },
+    loadScenario,
+    speed(s) { E.settings.speed = s === 2 ? 2 : 1; return E.settings.speed; },
     step(n) { const t0 = performance.now(); for (let i = 0; i < n && E.scene === 'play' && !E.menu; i++) { readAxisScripted(); stepSim(); } return performance.now() - t0; },
     perf: () => ({ avg: +E.perf.avg.toFixed(3), max: +E.perf.max.toFixed(3) }),
     drawMs(n) { const t0 = performance.now(); for (let i = 0; i < n; i++) draw(); return +((performance.now() - t0) / n).toFixed(3); },
@@ -1808,7 +1913,9 @@ const E = (() => {
     E.game = game; resize();
     cv.tabIndex = 0;
     prefetchBgm();
-    showSplash();
+    const urlCfg = parseUrlScenario();
+    if (urlCfg) loadScenario(urlCfg);
+    else showSplash();
     requestAnimationFrame(frame);
     // Going to the background: mute at once, stop the music node, then suspend.
     // Suspending a context mid-buffer could leave iOS/WebKit squealing a stuck buffer.
