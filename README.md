@@ -1,5 +1,7 @@
 # Clay Brigade
 
+![Clay Brigade cover art](docs/cover.jpg)
+
 A toy-army gate shooter. Your soldier fires on their own; you move around the road, shoot through math gates to power up, dodge telegraphed helicopter and mortar strikes, and evolve your gun, your ride and your squad. In the last stage you rally a whole army to storm the brick Fortress Gate.
 
 **[Play it in your browser](https://storybook808.github.io/Clay-Brigade/)** (GitHub Pages).
@@ -56,16 +58,18 @@ build.py                stitches src/ into index.html
 manifest.webmanifest    PWA manifest
 sw.js                   offline service worker (bump CACHE on every release)
 icon-*.png, apple-touch-icon.png
+docs/                   cover art and the GitHub social preview image
 .nojekyll               tells GitHub Pages to serve the files as-is
 ```
 
 ## Credits
 
-- Game design, code and placeholder art made with Claude (Anthropic). Everything is drawn in code; no image generator was used.
+- Game design, code and placeholder art made with Claude (Anthropic). The in-game art is drawn in code; no image generator was used for it.
+- Cover art (`docs/`) generated with Google Gemini.
 
 ### About AI-generated content
 
-This game was made with AI tools. The code and in-game art were made with Claude. None of it is presented as solely human-made.
+This game was made with AI tools. The code and in-game art were made with Claude, and the cover art was generated with Google Gemini. None of it is presented as solely human-made.
 
 ## License
 
