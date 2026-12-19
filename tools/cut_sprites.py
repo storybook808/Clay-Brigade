@@ -48,6 +48,12 @@ SHEETS = [
     ('hero_plasma.jpg', 2, 2, [(i, 'plasma_%d' % i) for i in range(4)], 110, {}),
     ('hero_rockets.jpg', 2, 2, [(i, 'rocket_%d' % i) for i in range(4)], 110, {}),
     ('tiles.jpg', 2, 2, [(0, 'tile_road'), (1, 'tile_grass'), (2, 'tile_edge'), (3, 'tile_dirt')], 256, {'tile': True}),
+    ('tiles_s1.jpg', 2, 2, [(0, 't1_roada'), (1, 't1_roadb'), (2, 't1_edge'), (3, 't1_verge')], 256, {'tile': True}),
+    ('tiles_s2.jpg', 2, 2, [(0, 't2_roada'), (1, 't2_roadb'), (2, 't2_edge'), (3, 't2_verge')], 256, {'tile': True}),
+    ('tiles_s3.jpg', 2, 2, [(0, 't3_roada'), (1, 't3_roadb'), (2, 't3_edge'), (3, 't3_verge')], 256, {'tile': True}),
+    ('tiles_s4.jpg', 2, 2, [(0, 't4_roada'), (1, 't4_roadb'), (2, 't4_edge'), (3, 't4_verge')], 256, {'tile': True}),
+    ('road_decals.jpg', 2, 2, [(0, 'dec_ruts'), (1, 'dec_crater'), (2, 'dec_puddle'), (3, 'dec_cracks')], 150, {}),
+    ('props_side.jpg', 3, 3, [(0, 'prop_tree'), (1, 'prop_pine'), (2, 'prop_bush'), (3, 'prop_rock'), (4, 'prop_tuft'), (5, 'prop_sandbag'), (6, 'prop_fence'), (7, 'prop_crates'), (8, 'prop_wire')], 96, {}),
 ]
 
 def key(im):

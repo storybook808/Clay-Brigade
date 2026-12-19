@@ -193,15 +193,27 @@
   }
   function pickPropKind(st) {
     const sets = [
-      ['tree', 'tree', 'pine', 'tuft', 'rock', 'sandbag'],
-      ['pine', 'pine', 'pine', 'rock', 'tuft', 'sandbag'],
-      ['rock', 'rock', 'sandbag', 'tuft', 'sandbag', 'pine'],
-      ['sandbag', 'sandbag', 'rock', 'pine', 'tree', 'tuft'],
+      ['tree', 'tree', 'bush', 'pine', 'tuft', 'rock', 'sandbag', 'fence'],
+      ['pine', 'pine', 'pine', 'bush', 'rock', 'tuft', 'sandbag', 'crates'],
+      ['rock', 'rock', 'sandbag', 'tuft', 'crates', 'wire', 'fence', 'sandbag'],
+      ['sandbag', 'sandbag', 'wire', 'crates', 'rock', 'pine', 'tree', 'bush'],
     ];
-    return E.pick(sets[st % 4]);
+    const k = E.pick(sets[st % 4]);
+    return PROPS[k] || sprOk('prop_' + k) ? k : 'rock';
+  }
+  function decorKind(st) {
+    return E.pick([['dec_ruts', 'dec_ruts', 'dec_puddle', 'dec_cracks'], ['dec_ruts', 'dec_puddle', 'dec_ruts', 'dec_cracks'],
+      ['dec_cracks', 'dec_cracks', 'dec_ruts', 'dec_crater'], ['dec_cracks', 'dec_crater', 'dec_cracks', 'dec_cracks']][st % 4]);
+  }
+  function placeDecor(d, y) {
+    d.k = decorKind(stageIdx()); d.y = y;
+    d.w = d.k === 'dec_ruts' ? 58 : d.k === 'dec_puddle' ? 66 : d.k === 'dec_crater' ? 70 : 62;
+    d.x = E.rr(70, W - 70); d.a = d.k === 'dec_ruts' ? 0.55 : 0.8;
   }
   function seedProps() {
     G.props.length = 0;
+    G.roadDecor = [];
+    for (let y = -60; y < H + 120; y += 300) { const d = {}; placeDecor(d, y + E.rr(-60, 60)); G.roadDecor.push(d); }
     for (let y = -40; y < H + 80; y += 74) {
       for (const side of [-1, 1]) {
         if (E.rnd() < 0.78) {
@@ -718,6 +730,7 @@
     if (!g.boss) { g.sT += dt; g.sT2 = 0; } else if (!g.won) g.sT2 = (g.sT2 || 0) + dt;
 
     // scroll roadside props & malleable clay decals
+    for (const d of g.roadDecor || []) { d.y += SCR * dt; if (d.y > H + 120) placeDecor(d, -120 - E.rr(0, 120)); }
     for (let i = g.props.length - 1; i >= 0; i--) {
       g.props[i].y += SCR * dt;
       if (g.props[i].y > H + 70) {
@@ -1669,7 +1682,48 @@
     ctx.drawImage(im, cap, 0, iw - 2 * cap, ih, x + dc, y, w - 2 * dc, h);
     ctx.drawImage(im, iw - cap, 0, cap, ih, x + w - dc, y, dc, h);
   }
+  // Per-stage clay tile sets (tiles_s1..s4): road A/B, left edge (verge | lip | road from ~33%), verge.
+  const EDGE_CACHE = {};
+  function edgeStrip(n) { // verge + lip part of the edge tile, fading out into the road so it blends with the road tiles
+    if (EDGE_CACHE[n]) return EDGE_CACHE[n];
+    const im = SPR['t' + n + '_edge'], S = im.naturalWidth, cw = Math.round(S * 0.48);
+    const c = document.createElement('canvas'); c.width = cw; c.height = S;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0, cw, S, 0, 0, cw, S);
+    x.globalCompositeOperation = 'destination-in';
+    const gr = x.createLinearGradient(0, 0, cw, 0); gr.addColorStop(0, '#000'); gr.addColorStop(0.76, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, cw, S);
+    return (EDGE_CACHE[n] = c);
+  }
+  const tileSet = () => { const n = (stageIdx() % 4) + 1; return sprOk('t' + n + '_roada') && sprOk('t' + n + '_roadb') && sprOk('t' + n + '_edge') && sprOk('t' + n + '_verge') ? n : 0; };
+  function drawGroundSet(ctx, g, n) {
+    const TG = 192, sc = g.scroll || 0, goff = Math.floor(sc % TG), row0 = Math.floor(sc / TG);
+    const verge = SPR['t' + n + '_verge'], ra = SPR['t' + n + '_roada'], rb = SPR['t' + n + '_roadb'];
+    const RL = 24, RR = W - 24; // road edges (gameplay uses the full width; the verge is a border)
+    for (let j = 0, y = -TG + goff; y < H + 2; y += TG, j++) {
+      const wr = j - row0; // world row index, stable while scrolling
+      ctx.drawImage(verge, -TG + RL + 40, y, TG, TG + 1);
+      ctx.drawImage(verge, RR - 40, y, TG, TG + 1);
+      for (let i = 0, x = RL; x < RR; x += TG, i++) {
+        const h = ((wr * 73856093) ^ (i * 19349663)) >>> 0;
+        ctx.drawImage(h % 3 === 0 ? rb : ra, x, y, Math.min(TG, RR - x) + 1, TG + 1, );
+      }
+    }
+    // Edges: the lip sits where the road starts (33% into the tile); the right side is mirrored
+    const es = edgeStrip(n), ew = TG * es.width / es.height, lip = TG * 0.33;
+    for (let y = -TG + goff; y < H + 2; y += TG) {
+      ctx.drawImage(es, RL - lip, y, ew, TG + 1);
+      ctx.save(); ctx.translate(RR + lip, 0); ctx.scale(-1, 1); ctx.drawImage(es, 0, y, ew, TG + 1); ctx.restore();
+    }
+    // Road decor (ruts, puddles, cracks) scrolls with the ground
+    for (const d of g.roadDecor || []) if (sprOk(d.k)) { ctx.globalAlpha = d.a; sprW(ctx, d.k, d.x, d.y, d.w); }
+    ctx.globalAlpha = 1;
+    if (n !== 4) { // chalky centre dashes (not on cobbles)
+      ctx.fillStyle = 'rgba(255,246,220,.2)';
+      for (let y = -80 + g.stripes; y < H; y += 80) { E.roundRect(W / 2 - 3, y, 6, 32, 3); ctx.fill(); }
+    }
+  }
   function drawGround(ctx, g) {
+    const tsN = tileSet(); if (tsN) { drawGroundSet(ctx, g, tsN); return; }
     const TH = 360, off = Math.floor(g.scroll || 0), st = stageIdx();
     const road = SPR[st === 2 ? 'tile_dirt' : 'tile_road'];
     const TG = 192, goff = Math.floor((g.scroll || 0) % TG);
@@ -1691,7 +1745,9 @@
   }
   function drawDecals(ctx, g) {
     for (const d of g.decals) {
-      if (d.kind === 'crater') {
+      if (d.kind === 'crater' && sprOk('dec_crater')) {
+        ctx.globalAlpha = 0.8; sprW(ctx, 'dec_crater', d.x, d.y, d.r * 2.3); ctx.globalAlpha = 1;
+      } else if (d.kind === 'crater') {
         ctx.fillStyle = 'rgba(246,232,202,.32)';
         ctx.beginPath(); ctx.ellipse(d.x + 2.5, d.y + 3, d.r * 1.08, d.r * 0.78, 0, 0, 7); ctx.fill();
         ctx.fillStyle = 'rgba(72,48,24,.34)';
@@ -2240,10 +2296,17 @@
     if (g.shake > 0) ctx.translate(E.rr(-5, 5) * g.shake * 4, E.rr(-5, 5) * g.shake * 4);
 
     // 1. Ground + malleable clay decals + sculpted roadside props
-    if (sprOk('tile_road') && sprOk('tile_grass') && sprOk('tile_edge') && sprOk('tile_dirt')) drawGround(ctx, g);
+    if (tileSet() || (sprOk('tile_road') && sprOk('tile_grass') && sprOk('tile_edge') && sprOk('tile_dirt'))) drawGround(ctx, g);
     else { ctx.fillStyle = '#759c4e'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.fillStyle = '#d6b682'; ctx.fillRect(24, -20, W - 48, H + 40); }
     drawDecals(ctx, g);
+    const PW = { tree: 62, pine: 58, bush: 52, rock: 44, tuft: 34, sandbag: 54, fence: 70, crates: 48, wire: 70 };
     for (const p of g.props) {
+      const pk = 'prop_' + p.kind;
+      if (sprOk(pk)) { // Gemini clay props; fence + wire turn to run along the road
+        if (p.kind === 'fence' || p.kind === 'wire') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.PI / 2); sprW(ctx, pk, 0, 0, PW[p.kind] * p.s); ctx.restore(); }
+        else sprW(ctx, pk, p.x, p.y, PW[p.kind] * p.s);
+        continue;
+      }
       const stamp = PROPS[p.kind];
       if (stamp) ctx.drawImage(stamp, p.x - stamp.width * p.s / 2, p.y - stamp.height * p.s / 2, stamp.width * p.s, stamp.height * p.s);
     }
