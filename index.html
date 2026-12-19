@@ -131,7 +131,7 @@ const E = (() => {
   let H = 900, scale = 1, ox = 0, oy = 0, dpr = 1, safeTop = 0, safeBot = 0;
   const DEBUG = /[?&]debug\b/.test(location.search);
   const E = { W, get H() { return H; }, ctx, cv, t: 0, tick: 0, game: null, menu: null, scene: 'launch',
-    version: 'v11', cache: 'claybrigade-v11',
+    version: 'v12', cache: 'claybrigade-v12',
     perf: { avg: 0, max: 0, last: 0, samples: [] },
     settings: { stick: 'floating', stickSize: 1, side: 'right', sfx: 0.7, bgm: 0.3, track: 'auto' } };
   try { Object.assign(E.settings, JSON.parse(localStorage.getItem('claybrigade.settings') || '{}')); } catch (e) {}
@@ -153,6 +153,8 @@ const E = (() => {
     kills: {},     // enemy kind -> defeated count (Field Guide)
     bossSeen: [],  // boss kinds 0-3 met at least once (Field Guide)
     endlessUnlocked: false, mode: 'campaign',
+    stats: { kills: 0, gates: 0, evos: 0, bosses: 0, runs: 0 }, // lifetime totals (Missions)
+    missions: [0, 0, 0], // current step in each mission track
   });
   E.meta = META_DEF();
   try {
@@ -167,6 +169,8 @@ const E = (() => {
       if (!Array.isArray(E.meta.strikes) || !E.meta.strikes.length) E.meta.strikes = ['mortar'];
       if (!E.meta.strikes.includes(E.meta.strike)) E.meta.strike = 'mortar';
       if (!Array.isArray(E.meta.stars) || E.meta.stars.length < 4) E.meta.stars = [0, 0, 0, 0];
+      E.meta.stats = Object.assign({ kills: 0, gates: 0, evos: 0, bosses: 0, runs: 0 }, raw.stats || {});
+      if (!Array.isArray(E.meta.missions) || E.meta.missions.length !== 3) E.meta.missions = [0, 0, 0];
     }
   } catch (e) {}
   E.saveMeta = () => { try { localStorage.setItem('claybrigade.meta', JSON.stringify(E.meta)); } catch (e) {} };
@@ -659,8 +663,9 @@ const E = (() => {
       ctx.fillRect(-ox / scale, -oy / scale, innerWidth / scale, innerHeight / scale);
     }
     const topY = m.rects.length ? m.rects[0].y : H * 0.46;
-    if (m.title) E.textOutline(m.title, W / 2, topY - (m.sub ? 86 : 48), 38, m.titleCol || '#fff6de', '#3b2816');
-    if (m.sub) E.wrap(m.sub, W / 2, topY - 38, W - 44, 21, 17, '#f3e5c8');
+    const lift = m.subLift || 0; // menus with a long, multi-line sub raise title + sub to keep it above the buttons
+    if (m.title) E.textOutline(m.title, W / 2, topY - (m.sub ? 86 : 48) - lift, 38, m.titleCol || '#fff6de', '#3b2816');
+    if (m.sub) E.wrap(m.sub, W / 2, topY - 38 - lift, W - 44, 21, 17, '#f3e5c8');
     if (m.secret) E.buttons.push({ id: 'secret', x: 40, y: topY - 56, w: W - 80, h: 36, onUp: m.secret });  // hidden: tap the subtitle
     m.items.forEach((it, i) => {
       const r = m.rects[i], sel = (i === m.sel && E.input.mode !== 'touch') || m.armed === i;
@@ -1176,15 +1181,71 @@ const E = (() => {
     E.openMenu({ title: 'STARTER KIT', sub: 'What you start each run with', back: showLaunch, items, itemH: 62, gap: 9, top: Math.max(E.safeTop + 140, H * 0.2) });
   }
 
+  // ---------- Missions: 3 tracks of goals that pay coins into the bank ----------
+  // Progress counts lifetime totals, so every run (won or lost) moves them forward.
+  const S = () => E.meta.stats, DC = k => E.meta.diffClears[k] || 0;
+  E.MISSIONS = [
+    { name: 'Combat', col: '#c95c3c', steps: [
+      [80, 'Defeat 80 enemies', 20], [250, 'Defeat 250 enemies', 30], [600, 'Defeat 600 enemies', 45], [1200, 'Defeat 1,200 enemies', 60],
+      [2500, 'Defeat 2,500 enemies', 85], [5000, 'Defeat 5,000 enemies', 120], [10000, 'Defeat 10,000 enemies', 170]].map(([n, t, r]) => ({ t, r, n, v: () => S().kills })) },
+    { name: 'Field', col: '#3d8ed9', steps: [
+      { t: 'Take 6 gates', n: 6, r: 20, v: () => S().gates },
+      { t: 'Defeat a boss', n: 1, r: 35, v: () => S().bosses },
+      { t: 'Evolve 8 times', n: 8, r: 45, v: () => S().evos },
+      { t: 'Take 60 gates', n: 60, r: 55, v: () => S().gates },
+      { t: 'Defeat 5 bosses', n: 5, r: 80, v: () => S().bosses },
+      { t: 'Evolve 40 times', n: 40, r: 110, v: () => S().evos },
+      { t: 'Defeat 15 bosses', n: 15, r: 160, v: () => S().bosses }] },
+    { name: 'Campaign', col: '#6b8c42', steps: [
+      { t: 'Reach the first boss', n: 1, r: 25, v: () => E.meta.bossSeen.length },
+      { t: 'Reach Stage 2', n: 1, r: 40, v: () => E.meta.bestStage },
+      { t: 'Reach Stage 3', n: 2, r: 55, v: () => E.meta.bestStage },
+      { t: 'Clear Recruit', n: 1, r: 90, v: () => DC('recruit') },
+      { t: 'Clear Veteran', n: 1, r: 150, v: () => DC('veteran') },
+      { t: 'Clear Commander', n: 1, r: 220, v: () => DC('commander') },
+      { t: 'Clear Toy General', n: 1, r: 300, v: () => DC('general') }] },
+  ];
+  E.missionNow = i => E.MISSIONS[i].steps[E.meta.missions[i]] || null;
+  function checkMissions() {
+    const m = E.meta, done = [];
+    E.MISSIONS.forEach((tr, i) => {
+      let st;
+      while ((st = tr.steps[m.missions[i]]) && st.v() >= st.n) { m.bank += st.r; m.missions[i]++; done.push(st); }
+    });
+    if (done.length) E.saveMeta();
+    return done;
+  }
+  E.checkMissions = checkMissions;
+  function openMissions(backFn) {
+    const back = typeof backFn === 'function' ? backFn : showLaunch;
+    const m = E.meta;
+    const items = E.MISSIONS.map((tr, i) => {
+      const st = E.missionNow(i), step = m.missions[i], of = tr.steps.length;
+      if (!st) return { info: true, label: tr.name + ' · all done ✓', sub: 'Every ' + tr.name.toLowerCase() + ' mission complete', col: '#6b8c42', h: 70 };
+      const v = Math.min(st.n, st.v());
+      return { info: true, label: st.t + '   ● ' + st.r, sub: tr.name + ' ' + (step + 1) + '/' + of + ' · progress ' + v.toLocaleString() + ' / ' + st.n.toLocaleString(), col: tr.col, h: 70 };
+    });
+    items.push({ label: 'Back', key: 'B', tone: 'olive', h: 50, act: back });
+    const total = E.MISSIONS.reduce((a, tr) => a + tr.steps.length, 0), got = m.missions.reduce((a, b) => a + b, 0);
+    E.openMenu({ title: 'MISSIONS', sub: 'Coins go straight to your bank · ' + got + '/' + total + ' done', back, items, itemH: 70, gap: 10, top: Math.max(E.safeTop + 140, H * 0.2) });
+  }
+
   function endRun(win, reason) {
     E.scene = 'over'; E.sfx(win ? 'win' : 'lose');
     const bankGain = E.game && E.game.onRunEnd ? E.game.onRunEnd(win) : 0;
     updateBgm();
     const st = E.game.summary ? E.game.summary() : '';
+    const done = checkMissions();
+    const misTxt = done.map(d => '\n✓ ' + d.t + ' +' + d.r).join('');
+    const sub = (reason ? reason + ' · ' : '') + st + (bankGain > 0 ? '\n+' + bankGain + ' coins banked' : '') + (done.length ? '\nMission' + (done.length > 1 ? 's' : '') + ' complete:' + misTxt : '');
+    // Leave room for a long, wrapped summary so it never runs under the buttons
+    const lines = sub.split('\n').reduce((a, ln) => a + Math.max(1, Math.ceil(ln.length * 8.7 / (W - 44))), 0);
+    const endTop = Math.min(H - E.safeBot - 290, Math.max(H * 0.26, E.safeTop + 176 + Math.max(0, lines - 1) * 21));
     E.openMenu({
+      top: endTop, subLift: Math.max(0, lines - 1) * 21,
       title: win ? 'VICTORY!' : 'GAME OVER',
       titleCol: win ? '#ffe875' : '#ff9885',
-      sub: (reason ? reason + ' · ' : '') + st + (bankGain > 0 ? '\n+' + bankGain + ' coins banked in Toy Box!' : ''),
+      sub,
       items: [
         { label: 'Play again', key: 'R', tone: 'olive', act: () => startRun() },
         { label: 'Upgrades  ·  ● ' + E.meta.bank, key: 'U', col: '#e5b43c', act: () => openToyBox() },
@@ -1221,6 +1282,7 @@ const E = (() => {
     const kit = E.KITS[m.kit] && E.KITS[m.kit].req() ? E.KITS[m.kit] : E.KITS.infantry;
     const st = E.strikeObj(), bossKnown = E.BOSSES.filter((b, i) => m.bossSeen.includes(i)).length;
     const upsLeft = E.META_UPS.filter(u => (m.up[u.k] || 0) < u.max && m.bank >= u.costs[m.up[u.k] || 0]).length;
+    const misAct = [0, 1, 2].map(E.missionNow).filter(Boolean), misLeft = misAct.length, misCoins = misAct.reduce((a, x) => a + x.r, 0);
     const strikeBuy = E.STRIKES.filter(s => !m.strikes.includes(s.k) && m.bank >= s.cost).length;
     const items = [
       { label: modeLabel, sub: df.badge + ' ' + df.name + ' · ' + kit.name + ' · ' + st.name, key: 'L', heroBtn: true, h: 74, act: () => { unlockAudio(); window.focus(); cv.focus(); startRun(); } },
@@ -1228,7 +1290,8 @@ const E = (() => {
       { half: true, label: kit.name, sub: 'Starter kit', key: 'K', col: '#c95c3c', h: 58, act: openKits },
       { half: true, label: 'Strikes', sub: st.name + (strikeBuy ? ' · ' + strikeBuy + ' to buy' : ''), key: 'C', col: st.col, icon: st.icon, h: 58, act: openStrikes },
       { half: true, label: 'Field Guide', sub: 'Intel ' + m.seen.length + '/' + E.FOES.length + ' · Bosses ' + bossKnown + '/4', key: 'F', col: '#3d8ed9', h: 58, act: openFieldGuide },
-      { label: 'Upgrades  ·  ● ' + m.bank, sub: upsLeft ? upsLeft + ' upgrade' + (upsLeft > 1 ? 's' : '') + ' ready to buy' : 'Permanent perks for every run', key: 'U', col: '#e5b43c', h: 54, act: () => openToyBox() },
+      { half: true, label: 'Upgrades  ● ' + m.bank, sub: upsLeft ? upsLeft + ' ready to buy' : 'Permanent perks', key: 'U', col: '#e5b43c', h: 58, act: () => openToyBox() },
+      { half: true, label: 'Missions', sub: misLeft ? misLeft + ' active · ● ' + misCoins : 'All complete ✓', key: 'M', col: '#8a5cc4', h: 58, act: () => openMissions() },
     ];
     E.openMenu({ title: '', noDim: true, big: true, items, top: () => launchMetrics().btnTop, itemH: 60, gap: 10 });
   }
@@ -1439,14 +1502,31 @@ const E = (() => {
     prefetchBgm();
     showSplash();
     requestAnimationFrame(frame);
+    // Going to the background: mute at once, stop the music node, then suspend.
+    // Suspending a context mid-buffer could leave iOS/WebKit squealing a stuck buffer.
+    const goQuiet = () => {
+      if (!ac) return;
+      try {
+        const now = ac.currentTime;
+        for (const gn of [master, bgmGain]) if (gn) { gn.gain.cancelScheduledValues(now); gn.gain.setValueAtTime(0, now); }
+        if (bgmNode) { try { bgmNode.stop(); bgmNode.disconnect(); } catch (_) {} }
+        if (bgmNodeGain) { try { bgmNodeGain.disconnect(); } catch (_) {} }
+        bgmNode = null; bgmNodeGain = null; bgmCur = null;
+      } catch (_) {}
+      setTimeout(() => { if (document.hidden && ac.state === 'running') ac.suspend().catch(() => {}); }, 60);
+    };
+    E.audioQuiet = goQuiet;
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         openPause();
-        if (ac && ac.state === 'running') ac.suspend().catch(() => {});
-      } else {
-        if (ac && ac.state !== 'running') ac.resume().catch(() => {});
+        goQuiet();
+      } else if (ac) {
+        const wake = () => { master.gain.value = E.settings.sfx; updateBgm(); };
+        if (ac.state !== 'running') ac.resume().then(wake).catch(() => {}); else wake();
       }
     });
+    addEventListener('pagehide', goQuiet);
+    document.addEventListener('freeze', goQuiet);
   };
   return E;
 })();
@@ -1601,8 +1681,16 @@ const E = (() => {
     onRunEnd(win) {
       const m = E.meta, df = G.df || E.diffObj();
       // Only a share of run coins is banked (was 100%): a Recruit win banks ~300, an early loss ~10-20.
-      const bankGain = Math.max(0, Math.round(G.coinsTotal * 0.3 * df.coins * (win ? 1.0 : 0.6)));
+      // A loss banks 80% of the win share, plus a bounty for damage done to the boss you fell to.
+      let bankGain = Math.max(0, Math.round(G.coinsTotal * 0.3 * df.coins * (win ? 1.0 : 0.8)));
+      if (!win && G.boss && G.boss.max > 0) {
+        const frac = Math.max(0, Math.min(1, 1 - G.boss.hp / G.boss.max));
+        G.bossBounty = Math.round(30 * frac * (Math.min(4, G.stage) + 1) * df.coins);
+        bankGain += G.bossBounty;
+      }
       m.bank += bankGain;
+      const ms = m.stats; ms.runs++; ms.kills += G.kills; ms.gates += G.gatesTaken; ms.evos += G.evos;
+      ms.bosses += win && !G.endless ? 4 : G.stage;
       m.bestStage = Math.max(m.bestStage, Math.min(4, G.stage + (win ? 1 : 0)));
       m.bestArmy = Math.max(m.bestArmy, G.armyPeak);
       m.bestDps = Math.max(m.bestDps, Math.round(dps()));

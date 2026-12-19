@@ -148,8 +148,16 @@
     onRunEnd(win) {
       const m = E.meta, df = G.df || E.diffObj();
       // Only a share of run coins is banked (was 100%): a Recruit win banks ~300, an early loss ~10-20.
-      const bankGain = Math.max(0, Math.round(G.coinsTotal * 0.3 * df.coins * (win ? 1.0 : 0.6)));
+      // A loss banks 80% of the win share, plus a bounty for damage done to the boss you fell to.
+      let bankGain = Math.max(0, Math.round(G.coinsTotal * 0.3 * df.coins * (win ? 1.0 : 0.8)));
+      if (!win && G.boss && G.boss.max > 0) {
+        const frac = Math.max(0, Math.min(1, 1 - G.boss.hp / G.boss.max));
+        G.bossBounty = Math.round(30 * frac * (Math.min(4, G.stage) + 1) * df.coins);
+        bankGain += G.bossBounty;
+      }
       m.bank += bankGain;
+      const ms = m.stats; ms.runs++; ms.kills += G.kills; ms.gates += G.gatesTaken; ms.evos += G.evos;
+      ms.bosses += win && !G.endless ? 4 : G.stage;
       m.bestStage = Math.max(m.bestStage, Math.min(4, G.stage + (win ? 1 : 0)));
       m.bestArmy = Math.max(m.bestArmy, G.armyPeak);
       m.bestDps = Math.max(m.bestDps, Math.round(dps()));
