@@ -1,0 +1,72 @@
+# Clay Brigade
+
+A toy-army gate shooter. Your soldier fires on their own; you move around the road, shoot through math gates to power up, dodge telegraphed helicopter and mortar strikes, and evolve your gun, your ride and your squad. In the last stage you rally a whole army to storm the brick Fortress Gate.
+
+**[Play it in your browser](https://storybook808.github.io/Clay-Brigade/)** (GitHub Pages).
+
+This is the **2D edition**: a single `index.html` drawn on a canvas with no frameworks. It plays with touch, keyboard, mouse or a game controller, is made portrait-first for iPad and phones, and installs to a Home Screen to run offline. A matte clay 3D mode is planned. The art is still placeholder shapes.
+
+## Features
+
+- **4 stages** (Outskirts, Pine Road, Badlands, Fortress), each a march through gates and enemy waves that ends in a boss: Bunker, Gunship, Heavy Tank and the Fortress Gate.
+- **Math gates** you charge by shooting them: damage, fire rate, extra shots, squad size and, in the last stage, army size (+N and xN).
+- **Three evolution tracks** from supply crates: gun (Pistol to Rockets), ride (on foot to helicopter) and squad (Recruits to Tank crews). Each tier has a stat ceiling; evolving costs some power now but raises the ceiling.
+- **Squadmates with their own HP** who visibly upgrade their guns and vehicles.
+- **Telegraphed strikes:** helicopter and mortar attacks warn you with rings, lines and falling bombs before they land.
+- **Supply Stop** between stages to spend coins.
+
+## Play
+
+Play it at **https://storybook808.github.io/Clay-Brigade/**, or open `index.html` from any static web server. Over plain `file://` the game runs, but the service worker (offline mode) needs `https:`.
+
+### Install on an iPad or iPhone
+
+1. Open https://storybook808.github.io/Clay-Brigade/ in Safari. (A fork can host its own copy with **Settings → Pages → Deploy from a branch → `main` / `(root)`**.)
+2. Tap **Share → Add to Home Screen**.
+3. **Launch it once from the new icon while you are online,** so it can cache itself. After that it plays offline.
+
+The Home Screen app keeps its own storage, separate from Safari, so settings do not carry over between the two.
+
+### Controls
+
+| | Touch | Keyboard | Controller |
+|---|---|---|---|
+| Move | Floating stick (drag anywhere) | WASD / arrows | Left stick / D-pad |
+| Select | Tap | Space / Enter | Bottom face button |
+| Pause | Pause button | Esc / P | Start |
+
+Firing is automatic.
+
+## Build
+
+`index.html` is built from `src/` and committed, so the site needs no build step. After editing `src/`, run:
+
+```sh
+python3 build.py      # writes index.html from src/template.html + src/core.js + src/game.js
+```
+
+Bump `CACHE` in `sw.js` on every release so installed copies update.
+
+## Repository layout
+
+```
+index.html              the whole web game (built from src/)
+src/                    template.html, core.js (engine, input, menus), game.js (the game)
+build.py                stitches src/ into index.html
+manifest.webmanifest    PWA manifest
+sw.js                   offline service worker (bump CACHE on every release)
+icon-*.png, apple-touch-icon.png
+.nojekyll               tells GitHub Pages to serve the files as-is
+```
+
+## Credits
+
+- Game design, code and placeholder art made with Claude (Anthropic). Everything is drawn in code; no image generator was used.
+
+### About AI-generated content
+
+This game was made with AI tools. The code and in-game art were made with Claude. None of it is presented as solely human-made.
+
+## License
+
+- **Code:** [MIT](LICENSE). Copyright (c) 2026 Steven.

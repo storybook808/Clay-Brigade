@@ -1,0 +1,69 @@
+# ---------------------------------------------------------------
+# Secrets and credentials (never commit these)
+# ---------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+id_rsa*
+id_ed25519*
+credentials*.json
+secrets*.json
+service-account*.json
+.netrc
+.npmrc
+.pypirc
+.aws/
+.gcloud/
+
+# AI assistant local settings and session files
+.claude/settings.local.json
+.claude/*.local.*
+CLAUDE.local.md
+
+# ---------------------------------------------------------------
+
+# ---------------------------------------------------------------
+# Packaging and raw assets
+# ---------------------------------------------------------------
+# Release bundles go on GitHub Releases, not in git
+*.zip
+*.7z
+*.tar
+*.tar.gz
+# Raw Gemini music exports (MP4); only the processed MP3s in music/ are committed
+*.mp4
+*.mov
+*.wav
+# Exported save files from the web edition's Export button
+claybrigade-save*.json
+
+# Scratch and working files
+scratch/
+tmp/
+*.tmp
+*.bak
+*.log
+
+# ---------------------------------------------------------------
+# Tooling, OS and editor clutter
+# ---------------------------------------------------------------
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+.AppleDouble
+._*
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
