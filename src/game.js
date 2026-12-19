@@ -723,7 +723,7 @@
     g.scr = (g.scr == null ? SCROLL : g.scr) + ((siege ? 0 : SCROLL) - (g.scr == null ? SCROLL : g.scr)) * Math.min(1, dt * 1.5);
     const SCR = g.scr;
     g.stripes = (g.stripes + SCR * dt) % 80;
-    g.scroll = ((g.scroll || 0) + SCR * dt) % 360;
+    g.scroll = ((g.scroll || 0) + SCR * dt) % 2880; // LCM of the 360 road and 192 tile repeats, so tiles never jump
     g.propScroll = (g.propScroll || 0) + SCR * dt;
     if (g.tip > 0) g.tip -= dt; if (g.banner > 0) g.banner -= dt;
     if (g.overclock > 0) g.overclock -= dt;
