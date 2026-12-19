@@ -2350,14 +2350,14 @@
             bs.washT = 0.05;
             E.puff(bs.x + E.rr(-56, 56), bs.y - 16, 15, 'rgba(235,216,180,0.9)', 2);
           }
-          // Heavy ramming damage to Lead Rig & squad caught in the dive lane!
-          const halfW = bs.chargeW * 0.44;
-          if (!bs.chargeHitHero && Math.abs(h.x - bs.x) < halfW + V.r && Math.abs(hy - bs.y) < 72) {
-            const rawRam = Math.max(h.max * (angry ? 0.44 : 0.36), 72 * (1 + g.stage * 0.25)) * (g.df ? Math.max(1, g.df.dmg || 1) : 1);
-            const dealt = hurt(rawRam, { bypassInv: true, minFrac: angry ? 0.28 : 0.22, inv: 0.72 });
-            g.shake = 0.48; g.flash = 0.38; g.flashCol = 'rgba(220,42,30,1)';
-            E.sfx('boom'); E.burst(h.x, hy, '#ff7a45', 22);
-            if (dealt > 0) E.pop(h.x, hy - 34, 'CRUSHED! −' + Math.round(dealt), '#ff5a45', 28);
+          // Devastating ramming damage to Lead Rig & squad caught in the telegraphed dive lane!
+          const halfW = bs.chargeW * 0.5;
+          if (!bs.chargeHitHero && Math.abs(h.x - bs.x) < halfW + V.r && Math.abs(hy - bs.y) < 76) {
+            const rawRam = Math.max(h.max * (angry ? 0.80 : 0.65), 110 * (1 + g.stage * 0.3)) * (g.df ? Math.max(1, g.df.dmg || 1) : 1);
+            const dealt = hurt(rawRam, { bypassInv: true, minFrac: angry ? 0.62 : 0.50, inv: 0.78 });
+            g.shake = 0.56; g.flash = 0.45; g.flashCol = 'rgba(225,35,25,1)';
+            E.sfx('boom'); E.burst(h.x, hy, '#ff6838', 28);
+            if (dealt > 0) E.pop(h.x, hy - 36, 'CRUSHED! −' + Math.round(dealt), '#ff4838', 32);
             bs.chargeHitHero = true;
           }
           for (let j = g.allies.length - 1; j >= 0; j--) {
