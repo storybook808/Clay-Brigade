@@ -1,4 +1,4 @@
-// ===== Crowd Gate greybox core: canvas, input, menus, audio, upgrades, test hook =====
+// ===== Clay Brigade core: canvas, input, menus, audio, upgrades, test hook =====
 'use strict';
 const E = (() => {
   const cv = document.getElementById('c');
@@ -345,7 +345,7 @@ const E = (() => {
     ], itemH: 74, top: Math.max(E.safeTop + 140, H * 0.2) });
   }
   function confirmQuit() {
-    E.openMenu({ title: 'Quit this run?', sub: 'It counts as a game over. Greybox: nothing is saved.', back: openPause, items: [
+    E.openMenu({ title: 'Quit this run?', sub: 'It counts as a game over. Runs are not saved yet.', back: openPause, items: [
       { label: 'Keep playing', key: 'K', act: () => {} },
       { label: 'Quit run', key: 'Q', act: () => endRun(false, 'Quit') },
     ] });
@@ -417,9 +417,9 @@ const E = (() => {
   }
   function drawLaunch() {
     const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0e1a3a'); g.addColorStop(1, '#1d0e2a'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    E.textOutline('CROWD GATE', W / 2, H * 0.18, 64, '#ffe14d');
+    E.textOutline('CLAY BRIGADE', W / 2, H * 0.18, 64, '#ffe14d');
     E.text(E.game.title, W / 2, H * 0.18 + 56, 28, '#9fd0ff');
-    E.text('Greybox prototype · ' + E.game.blurb, W / 2, H * 0.18 + 92, 16, '#aab', 'center', 600);
+    E.text(E.game.blurb, W / 2, H * 0.18 + 92, 16, '#aab', 'center', 600);
     // character: leader + little crowd
     const cx = W / 2, cy = H * 0.45;
     if (E.game.drawLaunchHero) E.game.drawLaunchHero(ctx, cx, cy); else {

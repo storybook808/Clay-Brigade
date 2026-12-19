@@ -6,11 +6,11 @@ A toy-army gate shooter. Your soldier fires on their own; you move around the ro
 
 **[Play it in your browser](https://storybook808.github.io/Clay-Brigade/)** (GitHub Pages).
 
-This is the **2D edition**: a single `index.html` drawn on a canvas with no frameworks. It plays with touch, keyboard, mouse or a game controller, is made portrait-first for iPad and phones, and installs to a Home Screen to run offline. A matte clay 3D mode is planned. The art is still placeholder shapes.
+This is the **2D edition**: a single `index.html` drawn on a canvas with no frameworks. It plays with touch, keyboard, mouse or a game controller, is made portrait-first for iPad and phones, and installs to a Home Screen to run offline. A matte clay 3D mode is planned. The soldiers, jeep and helicopters use clay-style sprites; the other art is still placeholder shapes.
 
 ## Features
 
-- **4 stages** (Outskirts, Pine Road, Badlands, Fortress), each a march through gates and enemy waves that ends in a boss: Bunker, Gunship, Heavy Tank and the Fortress Gate.
+- **4 stages** (Outskirts, Pine Road, Badlands, Fortress), each a march through gates and enemy waves that ends in a boss: Bunker, Gunship, Heavy Tank and the Fortress Gate. The march halts for a siege at the Bunker and the Fortress Gate.
 - **Math gates** you charge by shooting them: damage, fire rate, extra shots, squad size and, in the last stage, army size (+N and xN).
 - **Three evolution tracks** from supply crates: gun (Pistol to Rockets), ride (on foot to helicopter) and squad (Recruits to Tank crews). Each tier has a stat ceiling; evolving costs some power now but raises the ceiling.
 - **Squadmates with their own HP** who visibly upgrade their guns and vehicles.
@@ -44,8 +44,10 @@ Firing is automatic.
 `index.html` is built from `src/` and committed, so the site needs no build step. After editing `src/`, run:
 
 ```sh
-python3 build.py      # writes index.html from src/template.html + src/core.js + src/game.js
+python3 build.py      # writes index.html from src/template.html + src/sprites.js + src/core.js + src/game.js
 ```
+
+Sprites come from sprite sheets on a magenta key background. `python3 tools/cut_sprites.py SHEET_DIR` keys them out, saves the cut PNGs in `art/sprites/` and writes `src/sprites.js` (small WebP images inlined, so the game stays one file).
 
 Bump `CACHE` in `sw.js` on every release so installed copies update.
 
@@ -53,8 +55,10 @@ Bump `CACHE` in `sw.js` on every release so installed copies update.
 
 ```
 index.html              the whole web game (built from src/)
-src/                    template.html, core.js (engine, input, menus), game.js (the game)
+src/                    template.html, sprites.js (generated), core.js (engine, input, menus), game.js (the game)
 build.py                stitches src/ into index.html
+tools/cut_sprites.py    cuts sprite sheets into art/sprites/ and src/sprites.js
+art/sprites/            cut sprite PNGs at full size
 manifest.webmanifest    PWA manifest
 sw.js                   offline service worker (bump CACHE on every release)
 icon-*.png, apple-touch-icon.png
@@ -64,12 +68,12 @@ docs/                   cover art and the GitHub social preview image
 
 ## Credits
 
-- Game design, code and placeholder art made with Claude (Anthropic). The in-game art is drawn in code; no image generator was used for it.
-- Cover art (`docs/`) generated with Google Gemini.
+- Game design, code and placeholder art made with Claude (Anthropic).
+- Cover art (`docs/`) and the clay sprites (`art/sprites/`, inlined in `src/sprites.js`) generated with Google Gemini.
 
 ### About AI-generated content
 
-This game was made with AI tools. The code and in-game art were made with Claude, and the cover art was generated with Google Gemini. None of it is presented as solely human-made.
+This game was made with AI tools. The code and placeholder art were made with Claude, and the cover art and sprites were generated with Google Gemini. None of it is presented as solely human-made.
 
 ## License
 

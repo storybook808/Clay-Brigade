@@ -1,8 +1,9 @@
-// ===== Clay Brigade: 2D edition (from the Gate Shooter v8 prototype) =====
+// ===== Clay Brigade: 2D edition (from the Gate Shooter v9 prototype: v8 + building bosses stand still for a siege) =====
 (() => {
   const W = E.W; let H = E.H;
   const MARCH = 55;           // stage march length before the boss (seconds)
   const SCROLL = 120;         // world scroll px/s
+  const FIXED = [1, 0, 0, 1];   // boss kinds that are buildings: they stand still and the march halts (siege)
   const GATE_H = 70;
   const MAX_SHOTS = 6;
   let G;
@@ -53,7 +54,7 @@
   const ARMY_DMG = 0.08;
   const MAX_ARMY = 999; // each army soldier adds this many hero-shots of damage per volley
   const STAGES = [
-    { name: 'Outskirts', boss: 'BUNKER', hp: 10000, news: 'Grunts and runners' },
+    { name: 'Outskirts', boss: 'BUNKER', hp: 18000, news: 'Grunts and runners' },
     { name: 'Pine Road', boss: 'GUNSHIP', hp: 250000, news: 'NEW: helicopters drop bombs. Watch the red circles!' },
     { name: 'Badlands', boss: 'HEAVY TANK', hp: 2500000, news: 'NEW: mortar teams and armored APCs' },
     { name: 'Fortress', boss: 'FORTRESS GATE', hp: 30000000, news: 'Shoot the RALLY crate to turn your squad into an ARMY, then grow it with army gates. Barricades block a lane!' },
@@ -93,7 +94,7 @@
   };
 
   const game = {
-    title: 'Clay Brigade', blurb: '4 stages, then rally an army for the Fortress',
+    title: 'A toy-army gate shooter', blurb: '4 stages, then rally an army for the Fortress',
     howto: 'Drag to move in any direction. You fire automatically.\nShoot gates up, evolve from foot soldier to helicopter, grow your squad, collect coins and storm the Fortress Gate.',
     wantsStick: true,
     init() {
@@ -237,7 +238,8 @@
   function spawnBoss() {
     const S = STAGES[G.stage], hp = S.hp, k = G.stage;
     const dims = [[230, 96], [200, 80], [180, 120], [W - 30, 130]][k];
-    G.boss = { kind: k, name: S.boss, x: W / 2, y: -80, ty: E.safeTop + (k === 3 ? 330 : 220), w: dims[0], h: dims[1], hp, max: hp, fireT: 2.2, spawnT: 4, markT: 3, hitT: 0, ph: 0 };
+    G.boss = { kind: k, name: S.boss, x: W / 2, y: -80, ty: E.safeTop + (k === 3 ? 330 : k === 0 ? 300 : 220), w: dims[0], h: dims[1], hp, max: hp, fireT: 2.2, spawnT: 4, markT: 3, hitT: 0, ph: 0, slit: 0, slitT: [0, 0, 0] };
+    if (FIXED[k]) E.pop(W / 2, H * 0.42 + 56, 'HALT! Siege it!', '#ffe14d', 30);
     G.rows.length = 0; G.crates.length = 0; E.sfx('boom'); G.shake = .4; E.pop(W / 2, H * 0.42, S.boss + '!', '#ff6b6b', k === 3 ? 46 : 56);
   }
   // ---------- stage flow ----------
@@ -273,7 +275,7 @@
         .concat([{ label: 'March on to Stage ' + (g.stage + 2), sub: next.news, key: 'C', col: '#5dff8f', act: () => nextStage() }]) });
   }
   function nextStage() {
-    const g = G; g.stage++; g.sT = 0; g.evoI = 0; g.won = false; g.boss = null; g.endT = 0;
+    const g = G; g.stage++; g.sT = 0; g.evoI = 0; g.won = false; g.boss = null; g.endT = 0; g.scr = SCROLL;
     g.rows.length = 0; g.enemies.length = 0; g.crates.length = 0; g.orbs.length = 0; g.marks.length = 0; g.shells.length = 0; g.bullets.length = 0;
     g.rallyT = 0; g.gateT = 2.5; g.waveT = 1.5; g.bruteT = 14; g.crateT = 20; g.heliT = 6; g.mortarT = 8; g.barT = 7; g.banner = 3.5;
   }
@@ -282,7 +284,10 @@
   function update(dt) {
     const g = G, h = g.hero; H = E.H;
     const hy = heroY();
-    g.stripes = (g.stripes + SCROLL * dt) % 80;
+    const siege = g.boss && FIXED[g.boss.kind];
+    g.scr = (g.scr == null ? SCROLL : g.scr) + ((siege ? 0 : SCROLL) - (g.scr == null ? SCROLL : g.scr)) * Math.min(1, dt * 1.5);
+    const SCR = g.scr;
+    g.stripes = (g.stripes + SCR * dt) % 80;
     if (g.tip > 0) g.tip -= dt; if (g.banner > 0) g.banner -= dt;
     if (!g.boss) { g.sT += dt; g.sT2 = 0; } else if (!g.won) g.sT2 = (g.sT2 || 0) + dt;
     // move (horizontal only)
@@ -394,10 +399,10 @@
         continue;
       }
       if (e.kind === 'mortar') {
-        e.y += SCROLL * dt;
+        e.y += SCR * dt;
         if (e.y > 80 && e.y < hy - 80 && (e.fireT -= dt) <= 0) { e.fireT = 2.6; mark(h.x + E.rr(-40, 40), 1.3, 52, 20, e.x, e.y); E.sfx('flip'); }
       } else
-      e.y += (SCROLL * 0.5 + e.sp * slow) * dt;
+      e.y += (SCR * 0.5 + e.sp * slow) * dt;
       if (e.kind === 'runner' && e.y < hy - 60) e.x += Math.sign(h.x - e.x) * Math.min(Math.abs(h.x - e.x), 70 * dt);
       if (e.hitT > 0) e.hitT -= dt;
       if (g.army > 0 && inBox(e.x, e.y, e.r) && !(Math.abs(e.y - hy) < e.r + V.r && Math.abs(e.x - h.x) < e.r + V.r && e.y > hy)) { armyLoss({ grunt: 3, runner: 2, brute: 8, apc: 10, mortar: 3 }[e.kind] || 3, e.x, e.y); g.kills++; dropGems(e.x, e.y, 1); g.enemies.splice(i, 1); continue; }
@@ -408,7 +413,7 @@
     }
     // crates
     for (let i = g.crates.length - 1; i >= 0; i--) {
-      const c = g.crates[i]; c.y += SCROLL * dt; if (c.hitT > 0) c.hitT -= dt;
+      const c = g.crates[i]; c.y += SCR * dt; if (c.hitT > 0) c.hitT -= dt;
       if (c.bar && c.hp > 0 && c.y > hy - 6) {
         if (Math.abs(h.x - c.x) < c.w / 2 + V.r) { hurt(30 * V.take); E.burst(h.x, hy, '#ff4d4d', 14); }
         for (let j = g.allies.length - 1; j >= 0; j--) if (Math.abs(g.allies[j].x - c.x) < c.w / 2) allyHurt(j, 30 * (1 + g.stage * .4));
@@ -420,7 +425,7 @@
     }
     // gate rows
     for (let i = g.rows.length - 1; i >= 0; i--) {
-      const r = g.rows[i]; r.y += SCROLL * dt;
+      const r = g.rows[i]; r.y += SCR * dt;
       for (const s of ['L', 'R']) if (r[s] && r[s].bump > 0) r[s].bump -= dt;
       if (!r.used && r.y > hy) {
         r.used = true; r.side = h.x < W / 2 ? 'L' : 'R';
@@ -445,23 +450,28 @@
       bs.ph += dt; if (bs.hitT > 0) bs.hitT -= dt;
       bs.y += (bs.ty - bs.y) * Math.min(1, dt * 2);
       const angry = bs.hp < bs.max / 2;
-      if (bs.kind === 3) bs.x = W / 2;
+      for (let i = 0; i < 3; i++) if (bs.slitT[i] > 0) bs.slitT[i] -= dt;
+      if (FIXED[bs.kind]) bs.x = W / 2;
       else bs.x = W / 2 + Math.sin(bs.ph * (bs.kind === 1 ? 1.1 : bs.kind === 2 ? 0.45 : 0.7)) * (W / 2 - bs.w / 2 - 12);
       if ((bs.fireT -= dt) <= 0) {
         bs.fireT = angry ? 1.5 : 2.1;
         const n = angry ? 7 : 5;
         const srcs = bs.kind === 3 ? [W * .18, W * .82] : [bs.x];
-        if (bs.kind === 1) { for (let i = 0; i < (angry ? 5 : 3); i++) { const dx = h.x - bs.x, dy = hy - bs.y, d = Math.hypot(dx, dy), sp = 240 + i * 30; g.orbs.push({ x: bs.x, y: bs.y + bs.h / 2, vx: dx / d * sp, vy: dy / d * sp }); } bs.fireT = angry ? 1.1 : 1.6; }
+        if (bs.kind === 0) { // bunker: aimed fans from one of three fixed gun slits, in turn
+          const si = bs.slit++ % 3, sx = bs.x + (si - 1) * 72, sy = bs.y + bs.h / 2 - 14, base = Math.atan2(hy - sy, h.x - sx), m = angry ? 4 : 3;
+          for (let i = 0; i < m; i++) { const a = base + (i - (m - 1) / 2) * 0.2; g.orbs.push({ x: sx, y: sy, vx: Math.cos(a) * 185, vy: Math.sin(a) * 185 }); }
+          bs.slitT[si] = .25; bs.fireT = angry ? 1.3 : 1.8;
+        } else if (bs.kind === 1) { for (let i = 0; i < (angry ? 5 : 3); i++) { const dx = h.x - bs.x, dy = hy - bs.y, d = Math.hypot(dx, dy), sp = 240 + i * 30; g.orbs.push({ x: bs.x, y: bs.y + bs.h / 2, vx: dx / d * sp, vy: dy / d * sp }); } bs.fireT = angry ? 1.1 : 1.6; }
         else for (const sx of srcs) for (let i = 0; i < n; i++) { const a = Math.PI / 2 + (i - (n - 1) / 2) * 0.22; g.orbs.push({ x: sx, y: bs.y + bs.h / 2, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200 }); }
         E.sfx('bump');
       }
       if ((bs.kind === 1 || bs.kind >= 2) && (bs.markT -= dt) <= 0) { bs.markT = bs.kind === 2 ? 2.4 : 3.2; const m = bs.kind === 2 ? 3 : bs.kind === 3 ? 2 : 1; for (let i = 0; i < m; i++) mark(h.x + (i - (m - 1) / 2) * 110 + E.rr(-20, 20), 1.3, 50, 22); }
-      if ((bs.spawnT -= dt) <= 0) { bs.spawnT = 5; for (let i = 0; i < 3; i++) spawnEnemy(i === 1 ? 'runner' : 'grunt', bs.x + (i - 1) * 60, bs.y + bs.h / 2 + 10); }
+      if ((bs.spawnT -= dt) <= 0) { bs.spawnT = 5; for (let i = 0; i < 3; i++) spawnEnemy(i === 1 ? 'runner' : 'grunt', bs.x + (i - 1) * (bs.kind === 0 ? 22 : 60), bs.y + bs.h / 2 + 10); }
       if (bs.hp <= 0 && !g.won) { g.won = true; E.burst(bs.x, bs.y, '#ff4d4d', 60); E.sfx('boom'); g.shake = .6; g.endT = 1.2; dropCoins(bs.x, bs.y, 0); g.coins += 15; g.coinsTotal += 15; E.pop(W / 2, H * .5, '+15 coins', '#ffd23d', 34); }
     }
     // clouds (steam)
     for (let i = g.clouds.length - 1; i >= 0; i--) {
-      const c = g.clouds[i]; c.t += dt; c.y += SCROLL * 0.5 * dt;
+      const c = g.clouds[i]; c.t += dt; c.y += SCR * 0.5 * dt;
       if (c.t > c.life) { g.clouds.splice(i, 1); continue; }
       for (const e of g.enemies) if (Math.hypot(e.x - c.x, e.y - c.y) < c.r + e.r) { e.hp -= c.dps * dt; e.slowT = Math.max(e.slowT || 0, .4); e.slowAmt = Math.max(e.slowAmt || 0, .5); }
     }
@@ -469,8 +479,9 @@
     const mag = 150 * (1 + 0.6 * (g.build.passives.magnet || 0));
     for (let i = g.gems.length - 1; i >= 0; i--) {
       const q = g.gems[i], dx = h.x - q.x, dy = hy - q.y, d = Math.hypot(dx, dy);
+      if (g.won) q.pull = true;
       if (d < mag || q.pull) { q.pull = true; const sp = 700 * dt / Math.max(1, d); q.x += dx * Math.min(1, sp); q.y += dy * Math.min(1, sp); }
-      else { q.y += SCROLL * dt; q.x += q.vx * dt; q.vx *= .95; }
+      else { q.y += SCR * dt; q.x += q.vx * dt; q.vx *= .95; }
       if (d < 24) { g.gems.splice(i, 1); if (q.coin) { g.coins++; g.coinsTotal++; } else g.xp += q.v; E.sfx('gem'); continue; }
       if (q.y > H + 20) g.gems.splice(i, 1);
     }
@@ -552,11 +563,34 @@
     return { x: Math.max(-1, Math.min(1, (tx - h.x) / 40)), y: Math.max(-1, Math.min(1, (ty - hy) / 40)) };
   }
 
+  // ---------- sprites (Gemini clay art, see src/sprites.js; shapes are the fallback while loading or where art is missing) ----------
+  const SPR = {};
+  if (typeof SPRITE_DATA !== 'undefined') for (const k in SPRITE_DATA) { const im = new Image(); im.src = SPRITE_DATA[k]; SPR[k] = im; }
+  const sprOk = k => { const im = SPR[k]; return !!(im && im.complete && im.naturalWidth); };
+  function spr(ctx, k, x, y, h) { const im = SPR[k]; const w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, x - w / 2, y - h / 2, w, h); }
+  let redHeli = null; // enemy helicopter: the green heli tinted red once, on first use
+  function enemyHeli() {
+    if (redHeli || !sprOk('heli_s')) return redHeli;
+    const im = SPR.heli_s, c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const x = c.getContext('2d'); x.filter = 'brightness(1.45)'; x.drawImage(im, 0, 0); x.filter = 'none'; x.globalCompositeOperation = 'color'; x.fillStyle = '#d8483e'; x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0); return (redHeli = c);
+  }
+  function rotorBlur(ctx, r) { ctx.strokeStyle = 'rgba(40,44,40,.16)'; ctx.lineWidth = 5; const a = (performance.now() / 35) % 6.28; ctx.beginPath(); for (const o of [0, 1.57]) { ctx.moveTo(Math.cos(a + o) * r, Math.sin(a + o) * r); ctx.lineTo(-Math.cos(a + o) * r, -Math.sin(a + o) * r); } ctx.stroke(); }
+
   // ---------- draw ----------
   function drawHero(ctx, x, y, s, gun, veh) {
     s = s || 1; gun = gun === undefined ? (G ? G.gun : 0) : gun; veh = veh === undefined ? (G ? G.veh : 0) : veh;
     const GN = GUNS[gun];
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    const soldier = (gun === 0 ? 'pistol_' : 'smg_') + (Math.floor(E.t * 8) & 3);
+    if ((veh === 0 || veh === 2 || veh === 4) && sprOk(soldier) && sprOk('jeep_n') && sprOk('heli_n')) {
+      ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, veh === 4 ? 46 : 18, veh === 0 ? 16 : 26, veh === 0 ? 7 : 10, 0, 0, 7); ctx.fill();
+      if (gun >= 2 && veh !== 4) { ctx.fillStyle = GN.col; ctx.fillRect(-GN.wid / 2, -18 - GN.len, GN.wid, GN.len); } // minigun/plasma/rockets: no art yet
+      if (veh === 2) { spr(ctx, 'jeep_n', 0, 0, 78); spr(ctx, soldier, 0, 6, 32); }
+      else if (veh === 4) { spr(ctx, 'heli_n', 0, 0, 104); rotorBlur(ctx, 50); }
+      else spr(ctx, soldier, 0, -4, 52);
+      ctx.restore(); return;
+    }
     if (veh === 1) { // bike
       ctx.fillStyle = '#222'; ctx.fillRect(-5, -30, 10, 14); ctx.fillRect(-5, 18, 10, 14);
       ctx.fillStyle = '#c8d2ff'; E.roundRect(-10, -20, 20, 42, 8); ctx.fill();
@@ -658,10 +692,14 @@
       } else if (bs.kind === 2) { // heavy tank
         ctx.fillStyle = '#2b2f36'; ctx.fillRect(X - 8, Y, 22, bs.h); ctx.fillRect(X + bs.w - 14, Y, 22, bs.h);
         ctx.fillStyle = hit ? '#fff' : '#7a1f2b'; E.roundRect(X + 10, Y + 6, bs.w - 20, bs.h - 12, 10); ctx.fill(); ctx.fillStyle = '#5a1620'; ctx.beginPath(); ctx.arc(bs.x, bs.y, 36, 0, 7); ctx.fill(); ctx.fillRect(bs.x - 8, bs.y, 16, bs.h / 2 + 40);
-      } else {
-        ctx.fillStyle = hit ? '#fff' : '#7a1f2b'; ctx.fillRect(X, Y, bs.w, bs.h);
-        ctx.fillStyle = '#c0392b'; for (let i = 0; i < 5; i++) ctx.fillRect(X + 8 + i * 46, Y - 20, 30, 22);
-        ctx.fillStyle = '#300'; ctx.fillRect(bs.x - 20, Y + bs.h - 6, 40, 14);
+      } else { // bunker: concrete pillbox behind sandbags, three gun slits and a troop door
+        ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(X - 6, Y + bs.h - 4, bs.w + 12, 16);
+        ctx.fillStyle = '#8c8676'; E.roundRect(X, Y, bs.w, bs.h, 18); ctx.fill();
+        ctx.fillStyle = '#a39d8b'; E.roundRect(X + 12, Y - 16, bs.w - 24, 30, 14); ctx.fill();
+        for (let i = 0; i < 3; i++) { const sx = bs.x + (i - 1) * 72; ctx.fillStyle = bs.slitT[i] > 0 ? '#ffd23d' : '#1e1a14'; E.roundRect(sx - 24, Y + bs.h / 2 - 22, 48, 14, 6); ctx.fill(); }
+        ctx.fillStyle = '#3a2a1c'; E.roundRect(bs.x - 18, Y + bs.h - 26, 36, 28, 6); ctx.fill();
+        ctx.fillStyle = '#c8b27a'; for (let i = 0; i < 9; i++) { const sx = X - 10 + i * (bs.w + 20) / 9; if (Math.abs(sx + 14 - bs.x) < 26) continue; E.roundRect(sx, Y + bs.h - 4, (bs.w + 20) / 9 - 3, 14, 6); ctx.fill(); }
+        ctx.fillStyle = '#7a1f2b'; ctx.fillRect(bs.x - 2, Y - 50, 4, 36); ctx.fillStyle = '#c0392b'; ctx.fillRect(bs.x + 2, Y - 50, 26, 16);
       }
       if (bs.hitT > 0) { ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(X, Y, bs.w, bs.h); }
       E.textOutline(Math.max(0, Math.ceil(bs.hp)) + '', bs.x, bs.kind === 3 ? Y + 22 : bs.y, 32, '#ffd0d0');
@@ -669,6 +707,7 @@
     // enemies
     for (const e of g.enemies) {
       ctx.fillStyle = e.hitT > 0 ? '#fff' : e.burnT > 0 ? '#ff8a3d' : e.slowT > 0 ? '#7fb8e8' : e.col;
+      if (e.kind === 'heli' && enemyHeli()) { const c = redHeli, hh = 84, ww = hh * c.width / c.height; ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + 46, 24, 9, 0, 0, 7); ctx.fill(); if (e.hitT > 0) ctx.globalAlpha = .55; ctx.drawImage(c, e.x - ww / 2, e.y - hh / 2, ww, hh); ctx.globalAlpha = 1; ctx.save(); ctx.translate(e.x, e.y); rotorBlur(ctx, 40); ctx.restore(); E.text(Math.ceil(e.hp) + '', e.x, e.y + 4, 13, '#fff'); continue; }
       if (e.kind === 'heli') { ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + 40, 20, 8, 0, 0, 7); ctx.fill(); ctx.fillStyle = e.hitT > 0 ? '#fff' : e.col; E.roundRect(e.x - 16, e.y - 20, 32, 40, 12); ctx.fill(); ctx.fillRect(e.x - 3, e.y - 44, 6, 26); ctx.strokeStyle = '#333'; ctx.lineWidth = 4; const a = E.t * 20; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * 34, e.y + Math.sin(a) * 34); ctx.lineTo(e.x - Math.cos(a) * 34, e.y - Math.sin(a) * 34); ctx.stroke(); E.text(Math.ceil(e.hp) + '', e.x, e.y, 13, '#fff'); continue; }
       if (e.kind === 'mortar') { ctx.fillStyle = '#8a7a5a'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 6, 0, 7); ctx.fill(); ctx.fillStyle = e.hitT > 0 ? '#fff' : e.col; ctx.beginPath(); ctx.arc(e.x, e.y, e.r - 2, 0, 7); ctx.fill(); ctx.fillStyle = '#333'; ctx.fillRect(e.x - 4, e.y - 24, 8, 18); E.text(Math.ceil(e.hp) + '', e.x, e.y + 2, 12, '#fff'); continue; }
       if (e.kind === 'apc') { ctx.fillStyle = '#333'; ctx.fillRect(e.x - e.r - 6, e.y - e.r + 4, 8, e.r * 2 - 8); ctx.fillRect(e.x + e.r - 2, e.y - e.r + 4, 8, e.r * 2 - 8); }
@@ -727,5 +766,6 @@
     E.text(GUNS[g.gun].name + ' · ' + VEH[g.veh].name + (g.army > 0 ? ' · ARMY ' + Math.round(g.army) : ' · ' + TEAM[g.team].name + ' ' + g.allies.length + '/' + capT()), left, top + 166, 14, '#ffe9a8', 'left', 800);
     ctx.fillStyle = '#ffd23d'; ctx.beginPath(); ctx.arc(left + bw - 60, top + 166, 7, 0, 7); ctx.fill(); E.text(g.coins + '', left + bw - 48, top + 166, 15, '#ffd23d', 'left', 800);
   }
+  E.test.game = () => G; // test hook for headless screenshots
   E.boot(game);
 })();
