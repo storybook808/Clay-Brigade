@@ -578,8 +578,8 @@
     const specRes = Math.min(0.82, (S.specRes || 0.55) + (G.diffIdx || 0) * 0.03 + loop * 0.03);
     const dims = [[250, 100], [200, 84], [190, 126], [W - 26, 134]][k];
     const towers = FIXED[k] ? [
-      { ox: k === 3 ? -(dims[0] / 2 - 38) : -88, oy: k === 3 ? -8 : 8, r: k === 3 ? 34 : 26, hp: Math.round(hp * 0.22), max: Math.round(hp * 0.22), hitT: 0, dead: false },
-      { ox: k === 3 ? (dims[0] / 2 - 38) : 88,   oy: k === 3 ? -8 : 8, r: k === 3 ? 34 : 26, hp: Math.round(hp * 0.22), max: Math.round(hp * 0.22), hitT: 0, dead: false },
+      { ox: k === 3 ? -154 : -108, oy: k === 3 ? -8 : 8, r: k === 3 ? 34 : 26, hp: Math.round(hp * 0.22), max: Math.round(hp * 0.22), hitT: 0, dead: false },
+      { ox: k === 3 ? 154 : 108,   oy: k === 3 ? -8 : 8, r: k === 3 ? 34 : 26, hp: Math.round(hp * 0.22), max: Math.round(hp * 0.22), hitT: 0, dead: false },
     ] : [];
     if (!E.meta.bossSeen.includes(k)) { E.meta.bossSeen.push(k); E.saveMeta(); }
     G.boss = { kind: k, name: S.boss + (G.stage >= 4 ? ' MK' + (loop + 1) : ''), x: W / 2, y: -90, ty: E.safeTop + (k === 3 ? 255 : k === 0 ? 235 : 195), w: dims[0], h: dims[1], hp, max: hp, specRes, resT: 0, resPopT: 0, fireT: 2.1, spawnT: 4.2, markT: 3, hitT: 0, ph: 0, slit: 0, slitT: [0, 0, 0], turAng: Math.PI / 2, towers, vx: 0, bank: 0, muzzleT: 0, washT: 0, smokeT: 0, dead: false };
@@ -1133,7 +1133,7 @@
           if (e.plantT >= 1.65) {
             e.planted = true;
             const bHp = 58 * hpMul(diff()) * (G.df ? G.df.hp : 1);
-            G.crates.push({ x: e.x < W / 2 ? W / 4 : W * 0.75, y: e.y + 24, w: W / 2 - 34, h: 48, hp: bHp, max: bHp, bar: 1, hitT: 0, reward: { label: 'BARRICADE', apply: () => {} } });
+            G.crates.push({ x: e.x < W / 2 ? W / 4 : W * 0.75, y: e.y + 24, w: W / 2 - 34, h: 48, hp: bHp, max: bHp, bar: 1, sand: 1, hitT: 0, reward: { label: 'BARRICADE', apply: () => {} } });
             E.puff(e.x, e.y + 20, 16, '#dfd0b0', 4); E.sfx('bump');
           }
         } else {
@@ -1523,6 +1523,9 @@
   if (typeof SPRITE_DATA !== 'undefined') for (const k in SPRITE_DATA) { const im = new Image(); im.src = SPRITE_DATA[k]; SPR[k] = im; }
   const sprOk = k => { const im = SPR[k]; return !!(im && im.complete && im.naturalWidth); };
   function spr(ctx, k, x, y, h) { const im = SPR[k]; const w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, x - w / 2, y - h / 2, w, h); }
+  function sprW(ctx, k, x, y, w) { const im = SPR[k]; const h = w * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, x - w / 2, y - h / 2, w, h); return h; }
+  // Damage stage sprite: <base>_0 healthy, _1 damaged, _2 nearly destroyed (Gemini batch 3)
+  const dmgKey = (base, frac) => base + '_' + (frac > 0.6 ? 0 : frac > 0.25 ? 1 : 2);
 
   const TINT = {};
   function redTint(key) {
@@ -1969,7 +1972,24 @@
     const X = bs.x - bs.w / 2 + jx, Y = bs.y - bs.h / 2 + jy;
     const sq = bs.hitT > 0 ? 1.03 : 1;
     ctx.save(); ctx.translate(bs.x + jx, bs.y + jy); ctx.scale(sq, 2 - sq); ctx.translate(-(bs.x + jx), -(bs.y + jy));
-    if (bs.kind === 3) { // Terracotta Clay Fortress Gate (echoing docs/cover.jpg)
+    const frac = Math.max(0, bs.hp / bs.max);
+    if (bs.kind === 3 && sprOk('fort_0')) { // Gemini clay fortress, 3 damage stages
+      clayShadow(ctx, bs.x, bs.y + bs.h * 0.5, bs.w * 0.49, 18, false);
+      sprW(ctx, dmgKey('fort', frac), bs.x, bs.y - 24, 440);
+      for (const tw of bs.towers) {
+        const tx = bs.x + tw.ox, ty = bs.y + tw.oy;
+        if (tw.dead) {  // knocked-out tower: dark rubble scar + drifting smoke
+          ctx.fillStyle = 'rgba(60,30,22,.55)'; ctx.beginPath(); ctx.ellipse(tx, ty + 6, tw.r * 0.95, tw.r * 1.2, 0, 0, 7); ctx.fill();
+          for (let q = 0; q < 3; q++) { const f = (E.t * 0.6 + q / 3) % 1; ctx.fillStyle = 'rgba(70,64,58,' + (0.45 * (1 - f)) + ')'; ctx.beginPath(); ctx.arc(tx + Math.sin(q * 2 + E.t) * 6, ty - 10 - f * 48, 9 + f * 14, 0, 7); ctx.fill(); }
+        } else {
+          if (tw.hitT > 0) { ctx.fillStyle = 'rgba(255,248,225,.3)'; ctx.beginPath(); ctx.ellipse(tx, ty, tw.r, tw.r * 1.4, 0, 0, 7); ctx.fill(); }
+          ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(tx - 24, ty + 40, 48, 6);
+          ctx.fillStyle = '#ffe159'; ctx.fillRect(tx - 24, ty + 40, 48 * Math.max(0, tw.hp / tw.max), 6);
+        }
+      }
+      E.clayRect(bs.x - 84, Y - 46, 168, 26, 8, '#7a4524', '#4f2b14', null, false);
+      E.text('FORTRESS GATE', bs.x, Y - 33, 13, '#ffe9b8');
+    } else if (bs.kind === 3) { // Terracotta Clay Fortress Gate (echoing docs/cover.jpg)
       clayShadow(ctx, bs.x, bs.y + bs.h * 0.44, bs.w * 0.49, 20, false);
       // Warm terracotta brick main wall
       E.clayRect(X + 18, Y, bs.w - 36, bs.h, 12, '#c86048', '#8d3b29', 'rgba(255,220,190,.28)', false);
@@ -2025,6 +2045,13 @@
       ctx.rotate(bs.bank + (dying ? Math.sin(G.winT * 18) * 0.14 : 0));
       ctx.scale(hoverScale, hoverScale);
 
+      if (sprOk('gunship_0')) {  // Gemini twin-rotor gunship, 3 damage stages, rotors baked in
+        spr(ctx, dmgKey('gunship', frac), 0, 6, 206);
+        ctx.globalAlpha = 0.5; ctx.save(); ctx.translate(-62, -40); rotorBlur(ctx, 48, false); ctx.restore(); ctx.save(); ctx.translate(62, -40); rotorBlur(ctx, 48, false); ctx.restore(); ctx.globalAlpha = 1;
+        if (bs.muzzleT > 0) for (const px of [-44, 44]) { ctx.fillStyle = '#ffe875'; ctx.beginPath(); ctx.arc(px, 46, 8, 0, 7); ctx.fill(); }
+        if (bs.hp < bs.max / 2 && Math.floor(E.t * 10) % 2) { ctx.fillStyle = '#ffdf59'; ctx.beginPath(); ctx.arc(0, 30, 6, 0, 7); ctx.fill(); }
+        ctx.restore();
+      } else {
       // Sculpted matte-clay stub wings + twin rocket pods
       E.clayRect(-58, -4, 116, 18, 8, '#9e332c', '#631d18', 'rgba(255,215,200,.25)', false);
       for (const px of [-40, 40]) {
@@ -2051,6 +2078,11 @@
       ctx.translate(0, -14);
       rotorBlur(ctx, 84, true);
       ctx.restore();
+      }
+    } else if (bs.kind === 2 && sprOk('htank_0')) { // Gemini twin-barrel heavy tank, 3 damage stages (faces the player)
+      clayShadow(ctx, bs.x, bs.y + 30, 80, 46, false);
+      spr(ctx, dmgKey('htank', frac), bs.x, bs.y + 16, 192);
+      if (bs.muzzleT > 0) for (const px of [-12, 12]) { ctx.fillStyle = '#ffe875'; ctx.beginPath(); ctx.arc(bs.x + px, bs.y + 112, 9, 0, 7); ctx.fill(); }
     } else if (bs.kind === 2) { // Heavy Tank Boss — uses cached red-tinted tank_hull + aiming tank_turret!
       clayShadow(ctx, bs.x, bs.y + 22, 74, 44, false);
       const rHull = redTint('tank_hull'), rTur = redTint('tank_turret');
@@ -2065,6 +2097,23 @@
         ctx.restore();
       } else {
         E.clayRect(X, Y, bs.w, bs.h, 14, '#b83c34', '#74221d', 'rgba(255,215,205,.3)', false);
+      }
+    } else if (sprOk('bunker_0')) { // Gemini round clay bunker, 3 damage stages, + 2 destructible side gun nests
+      clayShadow(ctx, bs.x, bs.y + 70, 96, 22, false);
+      spr(ctx, dmgKey('bunker', frac), bs.x, bs.y + 4, 190);
+      if (bs.slitT[1] > 0) { ctx.fillStyle = 'rgba(255,225,89,.85)'; E.roundRect(bs.x - 26, bs.y + 30, 52, 10, 5); ctx.fill(); }
+      for (let ti = 0; ti < bs.towers.length; ti++) {
+        const tw = bs.towers[ti], tx = bs.x + tw.ox, ty = bs.y + tw.oy;
+        if (tw.dead) { ctx.fillStyle = '#474239'; ctx.beginPath(); ctx.arc(tx, ty, 20, 0, 7); ctx.fill(); continue; }
+        const ts = tw.hitT > 0 ? 1.1 : 1;
+        ctx.save(); ctx.translate(tx, ty); ctx.scale(ts, 2 - ts);
+        if (sprOk('sandwall')) spr(ctx, 'sandwall', 0, 14, 36);
+        E.clayRect(-22, -22, 44, 40, 14, '#a69e8a', '#6d6758', 'rgba(255,250,235,.32)', false);
+        ctx.fillStyle = bs.slitT[ti === 0 ? 0 : 2] > 0 ? '#ffe159' : '#261e16';
+        E.roundRect(-14, -6, 28, 10, 5); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(-18, 22, 36, 5);
+        ctx.fillStyle = '#ffe159'; ctx.fillRect(-18, 22, 36 * Math.max(0, tw.hp / tw.max), 5);
+        ctx.restore();
       }
     } else { // Clay Pillbox Bunker with sandbags & 2 destructible side gun nests
       clayShadow(ctx, bs.x, bs.y + bs.h * 0.48, bs.w * 0.52, 20, false);
@@ -2099,7 +2148,7 @@
       ctx.fillStyle = '#5e3d24'; ctx.fillRect(bs.x - 2, Y - 50, 4, 36);
       ctx.fillStyle = '#d8453a'; ctx.beginPath(); ctx.moveTo(bs.x + 2, Y - 50); ctx.lineTo(bs.x + 28, Y - 43 + Math.sin(E.t * 8) * 2.5); ctx.lineTo(bs.x + 2, Y - 35); ctx.closePath(); ctx.fill();
     }
-    if (bs.hitT > 0 && bs.kind !== 1) { ctx.fillStyle = 'rgba(255,248,225,.24)'; E.roundRect(X, Y, bs.w, bs.h, 16); ctx.fill(); }
+    if (bs.hitT > 0 && bs.kind !== 1 && !sprOk(['bunker_0', '', 'htank_0', 'fort_0'][bs.kind])) { ctx.fillStyle = 'rgba(255,248,225,.24)'; E.roundRect(X, Y, bs.w, bs.h, 16); ctx.fill(); }
     if (bs.resT > 0 && !dying) {
       ctx.strokeStyle = 'rgba(175,212,248,' + Math.min(0.85, bs.resT * 2.2) + ')';
       ctx.lineWidth = 4;
@@ -2150,7 +2199,12 @@
     for (const c of g.crates) {
       const sq = c.hitT > 0 ? 1.09 : 1;
       ctx.save(); ctx.translate(c.x, c.y); ctx.scale(sq, 2 - sq);
-      if (c.bar) {
+      if (c.bar && sprOk('barr_0')) {  // Gemini target barricade (cracks below half HP) or sapper sandbag wall
+        clayShadow(ctx, 0, 12, c.w * 0.46, 12, false);
+        if (c.sand && sprOk('sandwall')) { sprW(ctx, 'sandwall', -c.w * 0.25, 0, c.w * 0.52); sprW(ctx, 'sandwall', c.w * 0.25, 0, c.w * 0.52); }
+        else { const k = c.hp < c.max * 0.5 ? 'barr_1' : 'barr_0'; sprW(ctx, k, -c.w * 0.25, 0, c.w * 0.5); sprW(ctx, k, c.w * 0.25, 0, c.w * 0.5); }
+        E.textOutline(Math.ceil(Math.max(0, c.hp)) + '', 0, -34, 20, '#ffdfd4', '#5c1f16');
+      } else if (c.bar) {
         clayShadow(ctx, 0, 12, c.w * 0.48, 12, false);
         const nb = 5, bw = c.w / nb;
         for (let i = 0; i < nb; i++) {
@@ -2190,8 +2244,12 @@
       if (e.kind === 'heli') {
         clayShadow(ctx, 0, 0, 24, 10, true);
         ctx.scale(sq, 2 - sq);
-        const rh = redTint('heli_s_body') || redTint('heli_s');
-        if (rh) {
+        const rh = sprOk('eheli_body') ? null : (redTint('heli_s_body') || redTint('heli_s'));
+        if (sprOk('eheli_body')) {  // Gemini red helicopter + separately spinning rotor
+          spr(ctx, 'eheli_body', 0, 0, 86);
+          ctx.save(); ctx.translate(0, -12); ctx.rotate(E.t * 22 + e.x); ctx.globalAlpha = 0.85; spr(ctx, 'eheli_rotor', 0, 0, 78); ctx.restore();
+          if (e.hp < e.max * 0.5) { const f = (E.t * 1.5) % 1; ctx.fillStyle = 'rgba(70,64,58,' + (0.5 * (1 - f)) + ')'; ctx.beginPath(); ctx.arc(6, -18 - f * 26, 6 + f * 10, 0, 7); ctx.fill(); }
+        } else if (rh) {
           const hh = 84, ww = hh * rh.width / rh.height;
           ctx.drawImage(rh, -ww / 2, -hh / 2, ww, hh);
           ctx.save(); ctx.translate(0, -8); rotorBlur(ctx, 40, false); ctx.restore();
@@ -2202,8 +2260,10 @@
       } else if (e.kind === 'apc') {
         clayShadow(ctx, 0, 20, 28, 12, false);
         ctx.scale(sq, 2 - sq);
-        const rj = redTint('jeep_s');
-        if (rj) {
+        const rj = sprOk('apc_0') ? null : redTint('jeep_s');
+        if (sprOk('apc_0')) {  // Gemini six-wheel red APC, damaged below half HP
+          spr(ctx, e.hp < e.max * 0.5 ? 'apc_1' : 'apc_0', 0, 0, 92);
+        } else if (rj) {
           const hh = 78, ww = hh * rj.width / rj.height;
           ctx.drawImage(rj, -ww / 2, -hh / 2, ww, hh);
           // Red clay driver in the south-facing jeep's driver seat!
@@ -2290,10 +2350,12 @@
         }
         clayShadow(ctx, 0, 14, 18, 8, false);
         ctx.scale(sq, 2 - sq);
-        if (sprOk('grunt_0')) spr(ctx, 'grunt_0', 0, 0, 62);
-        // Red matte-clay beret & sniper barrel
-        ctx.fillStyle = '#a81e30'; ctx.beginPath(); ctx.arc(0, -16, 10, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = '#383430'; E.roundRect(-2.5, 4, 5, 24, 2); ctx.fill();
+        if (sprOk('rplasma')) spr(ctx, 'rplasma', 0, 0, 66);  // glowing-tip clay rifle
+        else {
+          if (sprOk('grunt_0')) spr(ctx, 'grunt_0', 0, 0, 62);
+          ctx.fillStyle = '#a81e30'; ctx.beginPath(); ctx.arc(0, -16, 10, Math.PI, 0); ctx.fill();
+          ctx.fillStyle = '#383430'; E.roundRect(-2.5, 4, 5, 24, 2); ctx.fill();
+        }
         E.textOutline(Math.ceil(e.hp) + '', 0, -36, 12, '#ffd4dc', '#52101a');
       } else if (e.kind === 'medic') {
         clayShadow(ctx, 0, 18, 26, 11, false);
@@ -2305,9 +2367,12 @@
       } else if (e.kind === 'commando') {
         clayShadow(ctx, 0, 15, 20, 9, false);
         ctx.scale(sq, 2 - sq);
-        if (sprOk('grunt_0')) spr(ctx, 'grunt_' + (Math.floor(E.t * 10 + e.x) & 3), 0, 0, 72);
-        ctx.fillStyle = '#6e1624'; ctx.beginPath(); ctx.ellipse(0, -20, 13, 6, -0.2, 0, 7); ctx.fill();
-        ctx.fillStyle = '#ffe159'; ctx.beginPath(); ctx.arc(4, -20, 2.5, 0, 7); ctx.fill();
+        if (sprOk('rmini')) { ctx.rotate(Math.sin(E.t * 9 + e.x) * 0.06); spr(ctx, 'rmini', 0, 0, 74); }  // minigun commando
+        else {
+          if (sprOk('grunt_0')) spr(ctx, 'grunt_' + (Math.floor(E.t * 10 + e.x) & 3), 0, 0, 72);
+          ctx.fillStyle = '#6e1624'; ctx.beginPath(); ctx.ellipse(0, -20, 13, 6, -0.2, 0, 7); ctx.fill();
+          ctx.fillStyle = '#ffe159'; ctx.beginPath(); ctx.arc(4, -20, 2.5, 0, 7); ctx.fill();
+        }
         E.textOutline(Math.ceil(e.hp) + '', 0, -40, 13, '#ffd9a8', '#4a1414');
       } else if (e.kind === 'sapper') {
         clayShadow(ctx, 0, 15, 22, 9, false);
@@ -2638,5 +2703,7 @@
   }
 
   E.test.game = () => G;
+  E.test.spawn = (k, x, y, extra) => spawnEnemy(k, x, y, extra);
+  E.test.boss = k => { G.stage = k; G.enemies.length = 0; spawnBoss(); G.boss.y = G.boss.ty; };
   E.boot(game);
 })();

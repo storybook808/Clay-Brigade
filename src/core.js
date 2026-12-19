@@ -78,7 +78,8 @@ const E = (() => {
     { name: 'Heavy Tank',    stage: 'Stage 3 · Badlands',  col: '#962832', tip: 'Thick armour and a turret that tracks you. Keep strafing and save your Command Strike for it.' },
     { name: 'Fortress Gate', stage: 'Stage 4 · Fortress',  col: '#a8503a', tip: 'Shoot the RALLY crate to raise your army, break the towers, then storm the gate.' },
   ];
-  E.FOE_ICON = { grunt: 'grunt_0', brute: 'brute_0' };
+  E.FOE_ICON = { grunt: 'grunt_0', brute: 'brute_0', apc: 'apc_0', heli: 'eheli_body', commando: 'rmini', sniper: 'rplasma' };
+  E.BOSS_ICON = ['bunker_0', 'gunship_0', 'htank_0', 'fort_0'];
   let newThreat = null;
   E.discoverFoe = kind => {
     const f = E.FOES.find(x => x.k === kind);
@@ -900,7 +901,7 @@ const E = (() => {
       return {
         label: known ? b.name + (beaten ? '  ✓' : '') : '???',
         sub: known ? b.stage + (beaten ? ' · defeated · tap for intel' : ' · not beaten yet · tap for intel') : b.stage + ' · reach it to unlock',
-        col: known ? b.col : '#9c927d', disabled: !known, act: () => openBoss(i),
+        col: known ? b.col : '#9c927d', icon: known ? E.BOSS_ICON[i] : null, disabled: !known, act: () => openBoss(i),
       };
     });
     items.push({ label: 'Back', key: 'B', tone: 'olive', h: 50, act: openFieldGuide });
@@ -913,7 +914,7 @@ const E = (() => {
       sub: b.stage + (beaten ? ' · defeated' : ' · not beaten yet'),
       back: openBossList,
       items: [
-        { info: true, label: 'How to beat it', sub: b.tip, wrapSub: true, col: b.col, h: 96 },
+        { info: true, label: 'How to beat it', sub: b.tip, wrapSub: true, col: b.col, icon: E.BOSS_ICON[i], h: 110 },
         { label: 'Back', key: 'B', tone: 'olive', h: 52, act: openBossList },
       ],
       itemH: 60, gap: 10, top: Math.max(E.safeTop + 150, H * 0.22),
