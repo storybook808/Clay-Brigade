@@ -54,6 +54,7 @@
   const capD = () => GUNS[G.gun].capD, capR = () => GUNS[G.gun].capR, capS = () => VEH[G.veh].capS, capT = () => VEH[G.veh].capT;
   const capOf = k => k === 'dmg' || k === 'mult' ? G.st.dmg >= capD() - .5 : k === 'rate' ? G.st.rate >= capR() - .01 : k === 'shots' ? G.st.shots >= capS() : k === 'ally' ? G.allies.length >= capT() : false;
   function clampStats() { const s = G.st; s.dmg = Math.min(capD(), s.dmg); s.rate = Math.min(capR(), s.rate); s.shots = Math.min(capS(), s.shots); }
+  const chargeMul = () => 1 + 0.08 * (E.meta.up.strike || 0);  // Signal Flare upgrade
   const ARMY_DMG = 0.08;
   const MAX_ARMY = 999;
 
@@ -110,10 +111,11 @@
       const m = E.meta, up = m.up || {}, df = E.diffObj();
       const diffIdx = Math.max(0, E.DIFFS.findIndex(x => x.k === df.k));
       const startVeh = m.kit === 'general' ? 2 : m.kit === 'scout' ? 1 : 0;
-      const startHp = VEH[startVeh].hp + (m.kit === 'infantry' ? 15 : 0);
+      const startHp = VEH[startVeh].hp + (m.kit === 'infantry' ? 15 : 0) + 12 * (up.hp || 0);
       const startTypes = m.kit === 'general' ? { rifle: 2 } : m.kit === 'pyro' ? { rifle: 1, fire: 1 } : { rifle: 1 };
       const st = START();
-      st.dmg = Math.round(st.dmg * (1 + 0.15 * (up.dmg || 0)));
+      st.dmg = Math.round(st.dmg * (1 + 0.10 * (up.dmg || 0)));
+      st.rate = +(st.rate * (1 + 0.05 * (up.rate || 0))).toFixed(2);
       G = {
         hero: { x: W / 2, y: 0, hp: startHp, max: startHp, inv: 0, fireCd: 0, flash: 0, tilt: 0, recoil: 0, turAng: -Math.PI / 2, turRec: 0, treadT: 0 },
         st, df, diffIdx,
@@ -125,7 +127,7 @@
         dots: [], coins: 0, coinsTotal: 0, marks: [], banner: 3.2, turretT: 0, cannonT: 0, shells: [], evos: 0,
         xp: 0, lvl: 1, next: 8, fusions: 0, fx: null,
         gateT: 2.2, gateN: 0, waveT: 0.9, bruteT: 13, crateT: 13.5, bombT: 6.0, barT: 13, specT: 10,
-        boss: null, kills: 0, gatesTaken: 0, gateHits: 0, streak: 0, shopBuys: 2,
+        boss: null, kills: 0, gatesTaken: 0, gateHits: 0, streak: 0, shopBuys: 2 + (E.meta.up.supply || 0),
         charge: 35, overclock: 0, barrageCount: 0,
         shake: 0, flash: 0, flashCol: null, stripes: 0, scroll: 0, propScroll: 0, won: false, tip: 6.5,
         endless: m.mode === 'endless' && m.endlessUnlocked,
@@ -145,7 +147,8 @@
     update, draw, bot,
     onRunEnd(win) {
       const m = E.meta, df = G.df || E.diffObj();
-      const bankGain = Math.max(0, Math.round(G.coinsTotal * df.coins * (win ? 1.0 : 0.5)));
+      // Only a share of run coins is banked (was 100%): a Recruit win banks ~300, an early loss ~10-20.
+      const bankGain = Math.max(0, Math.round(G.coinsTotal * 0.3 * df.coins * (win ? 1.0 : 0.6)));
       m.bank += bankGain;
       m.bestStage = Math.max(m.bestStage, Math.min(4, G.stage + (win ? 1 : 0)));
       m.bestArmy = Math.max(m.bestArmy, G.armyPeak);
@@ -303,10 +306,10 @@
     const hp = Math.round(baseHp);
     const dmg = heavy ? 34 : 24;
     const bonus = heavy ? E.pick([
-      { label: 'VAULT +6 COINS', apply: (x, y) => { dropCoins(x, y, 6); dropGems(x, y, 4); G.charge = Math.min(100, G.charge + 18); } },
+      { label: 'VAULT +6 COINS', apply: (x, y) => { dropCoins(x, y, 6); dropGems(x, y, 4); G.charge = Math.min(100, G.charge + 18 * chargeMul()); } },
       { label: 'VAULT +20% DMG', apply: (x, y) => { G.st.dmg = Math.min(capD(), G.st.dmg * 1.2); dropCoins(x, y, 4); } },
       { label: 'VAULT +20% RATE', apply: (x, y) => { G.st.rate = Math.min(capR(), G.st.rate * 1.2); dropCoins(x, y, 4); } },
-    ]) : { label: 'BREACHED!', apply: (x, y) => { dropCoins(x, y, 2); dropGems(x, y, 2); G.charge = Math.min(100, G.charge + 10); } };
+    ]) : { label: 'BREACHED!', apply: (x, y) => { dropCoins(x, y, 2); dropGems(x, y, 2); G.charge = Math.min(100, G.charge + 10 * chargeMul()); } };
     return { kind: 'breach', breach: 1, heavy: heavy ? 1 : 0, hp, max: hp, dmg, broken: false, bonus, bump: 0 };
   }
   function spawnRow() {
@@ -609,7 +612,8 @@
       E.endRun(true, 'The Fortress Gate has fallen');
       return;
     }
-    g.shopBuys = 2;
+    g.shopBuys = 2 + (E.meta.up.supply || 0);
+    if (E.meta.up.medic) { const h = g.hero; h.hp = Math.min(h.max, h.hp + h.max * 0.15 * E.meta.up.medic); E.pop(h.x, heroY() - 40, 'FIELD MEDIC +' + Math.round(15 * E.meta.up.medic) + '% HP', '#9cff9c', 18); }
     openShop(shopOffers());
   }
   function shopOffers() {
@@ -662,7 +666,7 @@
     const starTxt = g.starsEarned ? ' · ' + '★'.repeat(g.starsEarned) + '☆'.repeat(3 - g.starsEarned) : '';
     E.openMenu({
       title: 'SUPPLY STOP',
-      sub: 'Coins: ' + g.coins + ' · Picks left: ' + g.shopBuys + '/2' + starTxt,
+      sub: 'Coins: ' + g.coins + ' · Picks left: ' + g.shopBuys + '/' + (2 + (E.meta.up.supply || 0)) + starTxt,
       confirmTouch: true, confirmLabel: 'TAP AGAIN TO BUY', itemH: 72, gap: 10,
       items,
     });
@@ -925,7 +929,7 @@
     if (g.stress) { while (g.enemies.length < 120) spawnEnemy(E.pick(['grunt', 'runner', 'brute']), E.rr(30, W - 30), E.rr(-400, 0)); }
 
     // bullets
-    const gateMult = (1 + 0.25 * (g.build.passives.gates || 0)) * (1 + 0.15 * (E.meta.up.gate || 0)) * (g.relics.gate2x ? 2 : 1);
+    const gateMult = (1 + 0.25 * (g.build.passives.gates || 0)) * (1 + 0.10 * (E.meta.up.gate || 0)) * (g.relics.gate2x ? 2 : 1);
     for (let i = g.bullets.length - 1; i >= 0; i--) {
       const b = g.bullets[i]; b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.kind === 'rocket' && E.rnd() < 0.35) E.puff(b.x, b.y + 8, 5, '#ede3cf', 1);
@@ -965,7 +969,7 @@
           if (o.v < o.cap) {
             o.v = Math.min(o.cap, nv);
             if (!wasGood && K.good(o.v)) {
-              o.flipped = 0.4; o.bump = 0.28; g.charge = Math.min(100, g.charge + 10);
+              o.flipped = 0.4; o.bump = 0.28; g.charge = Math.min(100, g.charge + 10 * chargeMul());
               E.sfx('gateFlip'); E.triggerHitstop(0.022);
               const gx = side === 'L' ? splitX / 2 : (splitX + W) / 2;
               E.burst(gx, r.y, '#5aa4eb', 10);
@@ -1051,7 +1055,7 @@
     }
 
     // enemies
-    const streakCoinMul = 1 + Math.min(4, g.streak) * 0.15 + 0.15 * (E.meta.up.magnet || 0);
+    const streakCoinMul = 1 + Math.min(4, g.streak) * 0.15 + 0.06 * (E.meta.up.magnet || 0);
     for (let i = g.enemies.length - 1; i >= 0; i--) {
       const e = g.enemies[i];
       if (e.burnT > 0) { e.burnT -= dt; e.hp -= e.burn * dt; }
@@ -1060,7 +1064,7 @@
         g.kills++;
         E.meta.kills[e.kind] = (E.meta.kills[e.kind] || 0) + 1;  // Field Guide tally (saved at run end)
         const big = e.kind === 'brute' || e.kind === 'apc' || e.kind === 'heli' || e.kind === 'medic' || e.kind === 'shield';
-        g.charge = Math.min(100, g.charge + (big ? 11 : 3.5));
+        g.charge = Math.min(100, g.charge + (big ? 11 : 3.5) * chargeMul());
         E.burst(e.x, e.y, e.col, big ? 14 : 6);
         if (big) { E.puff(e.x, e.y, 16, '#efe4cc', 4); E.popPiece(e.x, e.y, 'helmet', e.col); }
         else if (E.rnd() < 0.35) E.popPiece(e.x, e.y, 'helmet', e.col);
@@ -1351,7 +1355,7 @@
     }
 
     // XP gems & coins
-    const mag = 155 * (1 + 0.6 * (g.build.passives.magnet || 0) + 0.3 * (E.meta.up.magnet || 0));
+    const mag = 155 * (1 + 0.6 * (g.build.passives.magnet || 0) + 0.2 * (E.meta.up.magnet || 0));
     for (let i = g.gems.length - 1; i >= 0; i--) {
       const q = g.gems[i], dx = h.x - q.x, dy = hy - q.y, d = Math.hypot(dx, dy);
       if (g.won) q.pull = true;
@@ -1927,7 +1931,7 @@
       ctx.beginPath(); ctx.moveTo(lx + 74, topY); ctx.lineTo(lx + 90, topY); ctx.lineTo(lx + 56, baseY); ctx.lineTo(lx + 40, baseY); ctx.closePath(); ctx.fill();
       // Charge progress glow along bottom threshold of pane
       if (o.v < o.cap) {
-        const gateMult = (1 + 0.25 * (G.build.passives.gates || 0)) * (1 + 0.15 * (E.meta.up.gate || 0)) * (G.relics.gate2x ? 2 : 1);
+        const gateMult = (1 + 0.25 * (G.build.passives.gates || 0)) * (1 + 0.10 * (E.meta.up.gate || 0)) * (G.relics.gate2x ? 2 : 1);
         const per = Math.max(1, Math.round(o.per / gateMult));
         ctx.fillStyle = 'rgba(42,27,12,.38)'; ctx.fillRect(lx + 6, baseY - 12, rx - lx - 12, 7);
         ctx.fillStyle = '#ffe66d'; ctx.fillRect(lx + 6, baseY - 12, (rx - lx - 12) * Math.min(1, o.hits / per), 7);

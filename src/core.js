@@ -19,7 +19,7 @@ const E = (() => {
   const META_DEF = () => ({
     bank: 0, bestStage: 0, clears: 0, bestArmy: 0, bestDps: 0, bestWave: 0,
     stars: [0, 0, 0, 0],
-    up: { dmg: 0, ally: 0, gate: 0, magnet: 0 },
+    up: { dmg: 0, ally: 0, gate: 0, magnet: 0, hp: 0, rate: 0, strike: 0, medic: 0, supply: 0 },
     kit: 'infantry', // infantry | pyro | scout | general
     strike: 'mortar', // mortar | airstrike | battleship | gunship
     strikes: ['mortar'],
@@ -35,7 +35,7 @@ const E = (() => {
     const raw = JSON.parse(localStorage.getItem('claybrigade.meta') || 'null');
     if (raw) {
       Object.assign(E.meta, raw);
-      E.meta.up = Object.assign({ dmg: 0, ally: 0, gate: 0, magnet: 0 }, raw.up || {});
+      E.meta.up = Object.assign({ dmg: 0, ally: 0, gate: 0, magnet: 0, hp: 0, rate: 0, strike: 0, medic: 0, supply: 0 }, raw.up || {});
       E.meta.diffClears = Object.assign({ recruit: 0, veteran: 0, commander: 0, general: 0 }, raw.diffClears || {});
       if (!Array.isArray(E.meta.seen)) E.meta.seen = [];
       if (!E.meta.kills || typeof E.meta.kills !== 'object' || Array.isArray(E.meta.kills)) E.meta.kills = {};
@@ -102,11 +102,11 @@ const E = (() => {
   };
   E.STRIKES = [
     { k: 'mortar',     name: 'Mortar Salvo',       btn: 'MORTAR',    cost: 0,   col: '#d99838', icon: 'mortar_34',   desc: '4 clay mortar shells + 2.4s Overclock' },
-    { k: 'howitzer',   name: 'Field Howitzer',     btn: 'HOWITZER',  cost: 45,  col: '#7e8f48', icon: 'howitzer_34', desc: '5 piercing heavy artillery blasts' },
-    { k: 'mlrs',       name: 'Rocket Battery',     btn: 'ROCKETS',   cost: 70,  col: '#c96b38', icon: 'mlrs_34',     desc: '10 homing clay rockets swarm foes' },
-    { k: 'airstrike',  name: 'Carpet Airstrike',   btn: 'AIRSTRIKE', cost: 95,  col: '#3d8ed9', icon: 'bomber_34',   desc: 'Heavy clay bomber drops 7 bombs' },
-    { k: 'battleship', name: 'Battleship Battery', btn: 'BATTERY',   cost: 125, col: '#c84b3a', icon: 'ship_34',     desc: '3 colossal naval blasts (+12% boss pierce)' },
-    { k: 'gunship',    name: 'Allied Gunship',     btn: 'GUNSHIP',   cost: 155, col: '#6b8c42', icon: 'heli_s',      desc: 'Allied clay chopper sweeps for 4.5s' },
+    { k: 'howitzer',   name: 'Field Howitzer',     btn: 'HOWITZER',  cost: 135,  col: '#7e8f48', icon: 'howitzer_34', desc: '5 piercing heavy artillery blasts' },
+    { k: 'mlrs',       name: 'Rocket Battery',     btn: 'ROCKETS',   cost: 210,  col: '#c96b38', icon: 'mlrs_34',     desc: '10 homing clay rockets swarm foes' },
+    { k: 'airstrike',  name: 'Carpet Airstrike',   btn: 'AIRSTRIKE', cost: 285,  col: '#3d8ed9', icon: 'bomber_34',   desc: 'Heavy clay bomber drops 7 bombs' },
+    { k: 'battleship', name: 'Battleship Battery', btn: 'BATTERY',   cost: 375, col: '#c84b3a', icon: 'ship_34',     desc: '3 colossal naval blasts (+12% boss pierce)' },
+    { k: 'gunship',    name: 'Allied Gunship',     btn: 'GUNSHIP',   cost: 465, col: '#6b8c42', icon: 'heli_s',      desc: 'Allied clay chopper sweeps for 4.5s' },
   ];
   E.strikeObj = () => E.STRIKES.find(s => s.k === E.meta.strike) || E.STRIKES[0];
   const UI_SPR = {};
@@ -116,12 +116,19 @@ const E = (() => {
     const im = UI_SPR[k];
     return (im.complete && im.naturalWidth > 0) ? im : null;
   };
+  // Permanent Toy Box upgrades. costs[i] = price of rank i+1 (rebalanced Dec 19: a full Recruit win banks ~300).
   E.META_UPS = [
-    { k: 'dmg', name: 'Boot Camp', desc: '+15% starting damage per rank', base: 20, step: 25, max: 3 },
-    { k: 'ally', name: 'Recruit Tent', desc: 'Start with +1 squadmate per rank', base: 30, step: 35, max: 2 },
-    { k: 'gate', name: 'Clay Wax', desc: 'Gates charge 15% faster per rank', base: 25, step: 30, max: 3 },
-    { k: 'magnet', name: 'Magnet Boots', desc: '+30% pickup pull & +15% coins per rank', base: 20, step: 25, max: 3 },
+    { k: 'dmg',    name: 'Boot Camp',     desc: '+10% start damage',        costs: [40, 70, 110, 170, 250] },
+    { k: 'hp',     name: 'Thick Clay',    desc: '+12 max HP',               costs: [35, 60, 95, 150, 220] },
+    { k: 'rate',   name: 'Drill Yard',    desc: '+5% start fire rate',      costs: [40, 70, 110, 170, 250] },
+    { k: 'gate',   name: 'Clay Wax',      desc: 'Gates charge +10% faster', costs: [30, 55, 90, 140, 210] },
+    { k: 'magnet', name: 'Magnet Boots',  desc: '+20% pull, +6% coins',     costs: [30, 55, 90, 140, 210] },
+    { k: 'strike', name: 'Signal Flare',  desc: 'Strike charges +8% faster', costs: [45, 80, 125, 190, 280] },
+    { k: 'ally',   name: 'Recruit Tent',  desc: '+1 starting squadmate',    costs: [120, 260] },
+    { k: 'medic',  name: 'Field Medic',   desc: 'Heal 15% after each stage', costs: [60, 120, 200] },
+    { k: 'supply', name: 'Supply Line',   desc: '+1 Supply Stop pick',      costs: [150, 320] },
   ];
+  E.META_UPS.forEach(u => { u.max = u.costs.length; });
 
   // ---------- seeded RNG ----------
   let seed = 12345;
@@ -808,12 +815,19 @@ const E = (() => {
         { label: 'SFX: ' + Math.round(E.settings.sfx * 100) + '%', key: 'V', act: () => { E.settings.sfx = E.settings.sfx >= 1 ? 0 : +(E.settings.sfx + 0.25).toFixed(2); E.saveSettings(); openSettings(backFn); } },
         { label: 'Music: ' + Math.round(E.settings.bgm * 100) + '%', key: 'M', act: () => { E.settings.bgm = E.settings.bgm >= 1 ? 0 : +(E.settings.bgm + 0.25).toFixed(2); E.saveSettings(); updateBgm(); openSettings(backFn); } },
         { label: 'Update & reload  (' + E.version + ')', sub: 'Pull newest build & refresh cache (keeps saves)', key: 'U', col: '#3d8ed9', act: () => pullUpdate(() => openSettings(backFn)) },
+        { label: 'Reset progress', sub: 'Start over: coins, upgrades, strikes, intel', key: 'R', tone: 'rust', act: () => confirmReset(backFn) },
         { label: 'Back', key: 'X', tone: 'olive', act: backFn },
       ],
-      itemH: 60, gap: 9, top: Math.max(E.safeTop + 140, H * 0.20),
+      itemH: 56, gap: 8, top: Math.max(E.safeTop + 140, H * 0.19),
     });
   }
   E.openSettings = openSettings;
+  function confirmReset(backFn) {
+    E.openMenu({ title: 'Reset all progress?', sub: 'Coins, upgrades, strikes, medals and Field Guide intel are wiped. Settings stay. This cannot be undone.', back: () => openSettings(backFn), items: [
+      { label: 'Keep my progress', key: 'K', tone: 'olive', act: () => openSettings(backFn) },
+      { label: 'Yes, reset everything', key: 'Y', tone: 'rust', act: () => { E.meta = META_DEF(); E.saveMeta(); E.sfx('lose'); showLaunch(); } },
+    ] });
+  }
 
   function openPause() {
     if (E.scene !== 'play' || E.menu) return;
@@ -825,11 +839,11 @@ const E = (() => {
       { label: 'Music: ' + Math.round(E.settings.bgm * 100) + '%', key: 'M', act: () => { E.settings.bgm = E.settings.bgm >= 1 ? 0 : +(E.settings.bgm + 0.25).toFixed(2); E.saveSettings(); updateBgm(); openPause(); } },
       { label: 'Track: ' + (trLabels[E.settings.track] || 'Auto'), sub: 'Tap to switch battle BGM', key: 'T', col: '#d99838', act: () => { E.settings.track = trOrder[(trOrder.indexOf(E.settings.track) + 1) % 3]; E.saveSettings(); updateBgm(); openPause(); } },
       { label: 'Settings & Update', sub: 'Controls, layout & pull latest version', key: 'S', col: '#3d8ed9', act: () => openSettings(openPause) },
-      { label: 'Quit run', sub: 'Banks half of coins collected', key: 'Q', tone: 'rust', act: () => confirmQuit() },
+      { label: 'Quit run', sub: 'Banks a smaller share of coins', key: 'Q', tone: 'rust', act: () => confirmQuit() },
     ], itemH: 66, gap: 10, top: Math.max(E.safeTop + 142, H * 0.20) });
   }
   function confirmQuit() {
-    E.openMenu({ title: 'Quit this run?', sub: 'You still bank half the coins you earned.', back: openPause, items: [
+    E.openMenu({ title: 'Quit this run?', sub: 'You still bank part of the coins you earned.', back: openPause, items: [
       { label: 'Keep playing', key: 'K', tone: 'olive', act: () => {} },
       { label: 'Quit run', key: 'Q', tone: 'rust', act: () => endRun(false, 'Retreated') },
     ] });
@@ -954,12 +968,13 @@ const E = (() => {
     const back = typeof backFn === 'function' ? backFn : showLaunch;
     const m = E.meta;
     const items = E.META_UPS.map(u => {
-      const lv = m.up[u.k] || 0, maxed = lv >= u.max, cost = u.base + lv * u.step;
+      const lv = Math.min(u.max, m.up[u.k] || 0), maxed = lv >= u.max, cost = maxed ? 0 : u.costs[lv];
       return {
-        label: u.name + '  ' + '★'.repeat(lv) + '☆'.repeat(u.max - lv) + (maxed ? '  MAX' : '   ● ' + cost),
-        sub: maxed ? u.desc + ' (maxed)' : u.desc + (m.bank < cost ? ' · need ' + (cost - m.bank) + ' more' : ''),
+        half: true,
+        label: u.name + (maxed ? '  MAX' : '  ● ' + cost),
+        sub: '★'.repeat(lv) + '☆'.repeat(u.max - lv) + '  ' + u.desc,
         col: maxed ? '#6b8c42' : m.bank >= cost ? '#e5b43c' : '#9c927d',
-        disabled: maxed || m.bank < cost,
+        disabled: maxed || m.bank < cost, h: 62,
         act: () => { m.bank -= cost; m.up[u.k] = lv + 1; E.saveMeta(); E.sfx('gateGood'); openToyBox(back); },
       };
     });
@@ -969,7 +984,7 @@ const E = (() => {
       title: 'UPGRADES',
       sub: 'Bank: ● ' + m.bank + ' · Medals: ' + stars + '/12 · Clears: ' + m.clears,
       back,
-      items, itemH: 62, gap: 9, top: Math.max(E.safeTop + 130, H * 0.18),
+      items, itemH: 62, gap: 8, top: Math.max(E.safeTop + 128, H * 0.17),
     });
   }
   E.openToyBox = openToyBox;
@@ -1056,7 +1071,7 @@ const E = (() => {
     const modeLabel = m.mode === 'endless' ? 'LAUNCH ENDLESS' : 'LAUNCH';
     const kit = E.KITS[m.kit] && E.KITS[m.kit].req() ? E.KITS[m.kit] : E.KITS.infantry;
     const st = E.strikeObj(), bossKnown = E.BOSSES.filter((b, i) => m.bossSeen.includes(i)).length;
-    const upsLeft = E.META_UPS.filter(u => (m.up[u.k] || 0) < u.max && m.bank >= u.base + (m.up[u.k] || 0) * u.step).length;
+    const upsLeft = E.META_UPS.filter(u => (m.up[u.k] || 0) < u.max && m.bank >= u.costs[m.up[u.k] || 0]).length;
     const strikeBuy = E.STRIKES.filter(s => !m.strikes.includes(s.k) && m.bank >= s.cost).length;
     const items = [
       { label: modeLabel, sub: df.badge + ' ' + df.name + ' · ' + kit.name + ' · ' + st.name, key: 'L', heroBtn: true, h: 74, act: () => { unlockAudio(); window.focus(); cv.focus(); startRun(); } },
