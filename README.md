@@ -10,12 +10,12 @@ This is the **2D edition**: a single `index.html` drawn on a matte-clay tabletop
 
 ## Features
 
-- **4 stages + Endless Siege + 4 Difficulty Tiers** (Recruit, Veteran, Commander, Toy General): each tier scales waves, gate toughness, boss aggression, and coin payouts, progressively revealing **8 specialized matte-clay threats** (Explosive Fuel Carriers, Wind-Up Bomb Carts, Clay Shield-Bearers, Paratroopers, Clay Laser Spotters, Field Repair Jeeps, Red Clay Commandos, and Siege Sappers) tracked in your **Field Guide**.
+- **4 stages + Endless Siege + 4 Difficulty Tiers** (Recruit, Veteran, Commander, Toy General): each tier scales waves, gate toughness, boss aggression, and coin payouts, progressively revealing **8 specialized matte-clay threats** (Explosive Fuel Carriers, Wind-Up Bomb Carts, Clay Shield-Bearers, Paratroopers, Clay Laser Spotters, Field Repair Jeeps, Red Clay Commandos, and Siege Sappers) tracked in your **Field Guide** (main menu), which also shows each enemy's toughness, speed, how to beat it, how many you've defeated, and the four stage bosses.
 - **Math gates** you charge by shooting them (flipping red gates blue triggers a bonus pop and streak): damage, fire rate, extra shots, squad size and, in the last stage, army size (+N and xN), plus sliding gates on later stages.
 - **Three evolution tracks** from supply crates: gun (Pistol to Rockets), ride (on foot to helicopter, including an aiming tank turret) and squad (Recruits to Tank crews). Each tier raises your stat ceilings and triggers a Clay Surge shockwave.
 - **Level-up elements & fusions:** Rifle, Fire, Ice and Tesla chain lightning, fusing into Steam, Flak, Rail, Storm and Plasma Arc.
 - **Unlockable Command Strikes:** Kills and gate flips charge your equipped active strike—unlock and equip **Mortar Salvo**, **Field Howitzer**, **Rocket Battery (MLRS)**, **Carpet Airstrike**, **Battleship Battery**, and **Allied Gunship** in the Toy Box, complete with custom clay unit art and live firing cameos.
-- **Supply Stop & Toy Box:** Spend run coins on upgrades, rerolls and Rare Toy Relics between stages, and bank coins into the persistent **Toy Box** to unlock permanent perks and starter kits.
+- **Supply Stop & Toy Box:** Spend run coins on upgrades, rerolls and Rare Toy Relics between stages, and bank coins for permanent **Upgrades**. Pick difficulty, mode and starter kit right on the main menu.
 - **Background music:** Processed main-menu (`music/menu.mp3`, *The General's Toy Box*), battle (`music/main.mp3`, *March of the Clay Battalion*, & `music/clockwork.mp3`, *Clockwork March*), and boss-battle (`music/siege.mp3`, *The Nursery Siege*, & `music/boss.mp3`, *Gears of the Clay Titan*) loops played via Web Audio with smooth crossfades, Now Playing cover art badges, automatic warm low-pass muffling during menus, and separate SFX/Music/Track controls.
 
 ## Play

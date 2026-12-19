@@ -78,7 +78,7 @@ const E = (() => {
   let H = 900, scale = 1, ox = 0, oy = 0, dpr = 1, safeTop = 0, safeBot = 0;
   const DEBUG = /[?&]debug\b/.test(location.search);
   const E = { W, get H() { return H; }, ctx, cv, t: 0, tick: 0, game: null, menu: null, scene: 'launch',
-    version: 'v6', cache: 'claybrigade-v6',
+    version: 'v7', cache: 'claybrigade-v7',
     perf: { avg: 0, max: 0, last: 0, samples: [] },
     settings: { stick: 'floating', stickSize: 1, side: 'right', sfx: 0.7, bgm: 0.3, track: 'auto' } };
   try { Object.assign(E.settings, JSON.parse(localStorage.getItem('claybrigade.settings') || '{}')); } catch (e) {}
@@ -97,6 +97,8 @@ const E = (() => {
     diff: 'recruit', // recruit | veteran | commander | general
     diffClears: { recruit: 0, veteran: 0, commander: 0, general: 0 },
     seen: [],
+    kills: {},     // enemy kind -> defeated count (Field Guide)
+    bossSeen: [],  // boss kinds 0-3 met at least once (Field Guide)
     endlessUnlocked: false, mode: 'campaign',
   });
   E.meta = META_DEF();
@@ -107,6 +109,8 @@ const E = (() => {
       E.meta.up = Object.assign({ dmg: 0, ally: 0, gate: 0, magnet: 0 }, raw.up || {});
       E.meta.diffClears = Object.assign({ recruit: 0, veteran: 0, commander: 0, general: 0 }, raw.diffClears || {});
       if (!Array.isArray(E.meta.seen)) E.meta.seen = [];
+      if (!E.meta.kills || typeof E.meta.kills !== 'object' || Array.isArray(E.meta.kills)) E.meta.kills = {};
+      if (!Array.isArray(E.meta.bossSeen)) E.meta.bossSeen = [];
       if (!Array.isArray(E.meta.strikes) || !E.meta.strikes.length) E.meta.strikes = ['mortar'];
       if (!E.meta.strikes.includes(E.meta.strike)) E.meta.strike = 'mortar';
       if (!Array.isArray(E.meta.stars) || E.meta.stars.length < 4) E.meta.stars = [0, 0, 0, 0];
@@ -124,21 +128,28 @@ const E = (() => {
     return (d && d.req()) ? d : E.DIFFS[0];
   };
   E.FOES = [
-    { k: 'grunt',    name: 'Red Grunt',           tier: 'Stage 1',            col: '#d84540', tip: 'Frontline clay infantry advancing down the road.' },
-    { k: 'runner',   name: 'Clay Runner',         tier: 'Stage 1',            col: '#e87838', tip: 'Fast orange-band sprinter that tracks your lane.' },
-    { k: 'brute',    name: 'Heavy Brute',         tier: 'Stage 1',            col: '#a32c35', tip: 'Tough juggernaut that lobs aimed clay shots.' },
-    { k: 'fuel',     name: 'Fuel Carrier',        tier: 'Stage 1 (NEW)',      col: '#e85d38', tip: 'Shoot the red drum to trigger a chain-blast!' },
-    { k: 'heli',     name: 'Scout Helicopter',    tier: 'Stage 2',            col: '#b8363a', tip: 'Patrols overhead and drops telegraphed bombs.' },
-    { k: 'bombcart', name: 'Wind-Up Bomb Cart',   tier: 'Stage 2 (NEW)',      col: '#d99828', tip: 'Clockwork bomb sled—shoot it before it blasts!' },
-    { k: 'mortar',   name: 'Clay Mortar Team',    tier: 'Stage 3',            col: '#c04434', tip: 'Sandbag emplacement shelling your position.' },
-    { k: 'apc',      name: 'Armored APC',         tier: 'Stage 3',            col: '#962832', tip: 'Heavy troop carrier that deploys 3 grunts on break.' },
-    { k: 'shield',   name: 'Clay Shield-Bearer',  tier: 'Stage 3 (NEW)',      col: '#7a8a5e', tip: 'Blocks 70% frontal hits—crack or use Pierce/Tesla/Flak!' },
-    { k: 'para',     name: 'Paratrooper',         tier: 'Stage 4 / Veteran',  col: '#d6a45c', tip: 'Floats in on a clay chute—takes 1.5× damage mid-air!' },
-    { k: 'sniper',   name: 'Clay Laser Spotter',  tier: 'Veteran / Endless',  col: '#e03c52', tip: 'Projects a red laser sightline before snapping a bolt.' },
-    { k: 'medic',    name: 'Field Repair Jeep',   tier: 'Veteran / Endless',  col: '#5aa864', tip: 'Heals nearby elites with repair pulses—focus it first!' },
-    { k: 'commando', name: 'Red Clay Commando',   tier: 'Toy General / S7+',  col: '#8c2230', tip: 'Beret elite that weaves lanes while firing bursts.' },
-    { k: 'sapper',   name: 'Siege Sapper',        tier: 'Toy General / S8+',  col: '#a87d48', tip: 'Halts mid-road to drop a live sandbag barricade!' },
+    { k: 'grunt',    name: 'Red Grunt',           tier: 'Stage 1',            col: '#d84540', tip: 'Frontline clay infantry advancing down the road.' , beat: 'Any gun works. Keep firing up the road and they melt.' },
+    { k: 'runner',   name: 'Clay Runner',         tier: 'Stage 1',            col: '#e87838', tip: 'Fast orange-band sprinter that tracks your lane.' , beat: 'Low HP but very fast. Extra shots or squadmates catch it before it reaches you.' },
+    { k: 'brute',    name: 'Heavy Brute',         tier: 'Stage 1',            col: '#a32c35', tip: 'Tough juggernaut that lobs aimed clay shots.' , beat: 'Sidestep its aimed clay shots. Pierce and Fire chew through its bulk.' },
+    { k: 'fuel',     name: 'Fuel Carrier',        tier: 'Stage 1 (NEW)',      col: '#e85d38', tip: 'Shoot the red drum to trigger a chain-blast!' , beat: 'Shoot the drum when other foes are close: the chain-blast hits them all.' },
+    { k: 'heli',     name: 'Scout Helicopter',    tier: 'Stage 2',            col: '#b8363a', tip: 'Patrols overhead and drops telegraphed bombs.' , beat: 'Step out of the red circles before the bombs land. Turret rides and Tesla reach it.' },
+    { k: 'bombcart', name: 'Wind-Up Bomb Cart',   tier: 'Stage 2 (NEW)',      col: '#d99828', tip: 'Clockwork bomb sled—shoot it before it blasts!' , beat: 'Kill it at range. If it reaches your line, it blows up in your face.' },
+    { k: 'mortar',   name: 'Clay Mortar Team',    tier: 'Stage 3',            col: '#c04434', tip: 'Sandbag emplacement shelling your position.' , beat: 'It never moves, so focus it down. Keep moving so the shells miss.' },
+    { k: 'apc',      name: 'Armored APC',         tier: 'Stage 3',            col: '#962832', tip: 'Heavy troop carrier that deploys 3 grunts on break.' , beat: 'Burst it down fast, and be ready for the 3 grunts that jump out.' },
+    { k: 'shield',   name: 'Clay Shield-Bearer',  tier: 'Stage 3 (NEW)',      col: '#7a8a5e', tip: 'Blocks 70% frontal hits—crack or use Pierce/Tesla/Flak!' , beat: 'The front blocks 70% of hits. Pierce, Tesla and Flak get around the shield.' },
+    { k: 'para',     name: 'Paratrooper',         tier: 'Stage 4 / Veteran',  col: '#d6a45c', tip: 'Floats in on a clay chute—takes 1.5× damage mid-air!' , beat: 'Shoot it while it is still in the air for 1.5x damage.' },
+    { k: 'sniper',   name: 'Clay Laser Spotter',  tier: 'Veteran / Endless',  col: '#e03c52', tip: 'Projects a red laser sightline before snapping a bolt.' , beat: 'Watch for the red laser line and sidestep before the bolt fires.' },
+    { k: 'medic',    name: 'Field Repair Jeep',   tier: 'Veteran / Endless',  col: '#5aa864', tip: 'Heals nearby elites with repair pulses—focus it first!' , beat: 'Kill it first, or the elites around it keep healing.' },
+    { k: 'commando', name: 'Red Clay Commando',   tier: 'Toy General / S7+',  col: '#8c2230', tip: 'Beret elite that weaves lanes while firing bursts.' , beat: 'It weaves between lanes. Wide spreads and homing rockets pin it down.' },
+    { k: 'sapper',   name: 'Siege Sapper',        tier: 'Toy General / S8+',  col: '#a87d48', tip: 'Halts mid-road to drop a live sandbag barricade!' , beat: 'Stop it before it plants a sandbag barricade in your lane.' },
   ];
+  E.BOSSES = [
+    { name: 'Bunker',        stage: 'Stage 1 · Outskirts', col: '#8d8a80', tip: 'A siege: the march stops at its walls. Break the side towers, then pound the bunker itself.' },
+    { name: 'Gunship',       stage: 'Stage 2 · Pine Road', col: '#b8363a', tip: 'A flying boss that strafes the road and drops bombs. Watch the red circles and keep moving.' },
+    { name: 'Heavy Tank',    stage: 'Stage 3 · Badlands',  col: '#962832', tip: 'Thick armour and a turret that tracks you. Keep strafing and save your Command Strike for it.' },
+    { name: 'Fortress Gate', stage: 'Stage 4 · Fortress',  col: '#a8503a', tip: 'Shoot the RALLY crate to raise your army, break the towers, then storm the gate.' },
+  ];
+  E.FOE_ICON = { grunt: 'grunt_0', brute: 'brute_0' };
   let newThreat = null;
   E.discoverFoe = kind => {
     const f = E.FOES.find(x => x.k === kind);
@@ -525,27 +536,40 @@ const E = (() => {
     const cardY = ty + (hasRec ? 106 : 74);
     const cardW = W - 56;
     const cardH = Math.round(Math.min(198, Math.max(150, H * 0.205)));
-    const lines = E.game ? E.wrapLines(E.game.howto, W - 92, 13) : [];
+    // The how-to card only shows until the first finished run, so the bigger menu fits on short screens.
+    const lines = E.game && !hasRec ? E.wrapLines(E.game.howto, W - 92, 13) : [];
     const lh = 19;
     const infoY = cardY + cardH + 10;
-    const infoH = Math.max(48, lines.length * lh + 18);
-    const btnTop = infoY + infoH + 12;
+    const infoH = lines.length ? Math.max(48, lines.length * lh + 18) : 0;
+    const btnTop = infoY + infoH + (lines.length ? 12 : 4);
     return { ty, hasRec, cardY, cardW, cardH, lines, lh, infoY, infoH, btnTop };
   }
-  E.openMenu = m => { m.sel = m.sel || 0; m.openedAt = performance.now(); m.armed = -1; E.menu = m; layoutMenu(m); updateBgm(); };
+  E.openMenu = m => { m.sel = m.sel || 0; if (m.items[m.sel] && m.items[m.sel].info) { const k = m.items.findIndex(it => !it.info && !it.disabled); if (k >= 0) m.sel = k; } m.openedAt = performance.now(); m.armed = -1; E.menu = m; layoutMenu(m); updateBgm(); };
   E.closeMenu = () => { E.menu = null; updateBgm(); };
   function layoutMenu(m) {
     const gap = m.gap || 12, ih = m.itemH || 84, w = W - 56;
     const hs = m.items.map(it => it.h || ih);
-    const total = hs.reduce((a, b) => a + b, 0) + Math.max(0, hs.length - 1) * gap;
+    let total = 0, rows = 0;
+    for (let i = 0; i < hs.length; i++) { const pair = m.items[i].half && m.items[i + 1] && m.items[i + 1].half; total += pair ? Math.max(hs[i], hs[i + 1]) : hs[i]; rows++; if (pair) i++; }
+    total += Math.max(0, rows - 1) * gap;
     const minTop = E.safeTop + (m.title ? (m.sub ? 136 : 96) : 40);
     const baseTop = typeof m.top === 'function' ? m.top() : m.top;
     const top = baseTop != null ? baseTop : Math.max(minTop, Math.min(H * 0.26, H - E.safeBot - 64 - total));
     let y = top;
-    m.rects = m.items.map((it, i) => { const r = { x: 28, y, w, h: hs[i] }; y += hs[i] + gap; return r; });
+    const hg = 10, hw = (w - hg) / 2;
+    m.rects = [];
+    for (let i = 0; i < m.items.length; i++) {
+      const it = m.items[i], nx = m.items[i + 1];
+      if (it.half && nx && nx.half) {  // two half-width buttons share one row
+        const rh = Math.max(hs[i], hs[i + 1]);
+        m.rects.push({ x: 28, y, w: hw, h: rh }, { x: 28 + hw + hg, y, w: hw, h: rh });
+        y += rh + gap; i++; continue;
+      }
+      m.rects.push({ x: 28, y, w, h: hs[i] }); y += hs[i] + gap;
+    }
   }
   function menuActivate(i, viaTouch) {
-    const m = E.menu; if (!m) return; const it = m.items[i]; if (!it || it.disabled) return;
+    const m = E.menu; if (!m) return; const it = m.items[i]; if (!it || it.disabled || it.info) return;
     if (performance.now() - m.openedAt < 300) return;
     if (viaTouch && m.confirmTouch && m.armed !== i) { m.armed = i; m.sel = i; E.sfx('move'); return; }
     E.sfx('pick'); const act = it.act; E.closeMenu(); act && act();
@@ -569,7 +593,7 @@ const E = (() => {
   function drawMenu() {
     const m = E.menu; if (!m) return; layoutMenu(m);
     if (!m.noDim) {
-      ctx.fillStyle = 'rgba(42,30,18,.74)';
+      ctx.fillStyle = E.scene === 'launch' ? 'rgba(42,30,18,.9)' : 'rgba(42,30,18,.74)';  // launch art is busy: dim harder
       ctx.fillRect(-ox / scale, -oy / scale, innerWidth / scale, innerHeight / scale);
     }
     const topY = m.rects.length ? m.rects[0].y : H * 0.46;
@@ -623,8 +647,16 @@ const E = (() => {
         return;
       }
       const maxTW = r.x + r.w - tx - (E.input.mode === 'keyboard' ? 32 : 16);
-      E.text(it.label, tx, r.y + (it.sub ? r.h * 0.36 : r.h / 2), 20, it.disabled ? '#7c7260' : lightTxt ? '#fff9eb' : '#2f2418', 'left', 900, maxTW);
-      if (it.sub) E.text(it.sub, tx, r.y + r.h * 0.72, 13.5, it.disabled ? '#8b806d' : lightTxt ? '#efe6cf' : '#6a5842', 'left', 700, maxTW);
+      const small = r.w < W * 0.6, ls = small ? 17 : 20, ss = small ? 12.5 : 13.5;
+      const lc = it.disabled ? '#7c7260' : lightTxt ? '#fff9eb' : '#2f2418', sc = it.disabled ? '#8b806d' : lightTxt ? '#efe6cf' : '#6a5842';
+      if (it.wrapSub && it.sub) {  // tall info card: title on top, wrapped body below
+        E.text(it.label, tx, r.y + 22, ls, lc, 'left', 900, maxTW);
+        const lines = E.wrapLines(it.sub, maxTW, ss);
+        lines.forEach((l, j) => E.text(l, tx, r.y + 46 + j * 19, ss, sc, 'left', 700, maxTW));
+      } else {
+        E.text(it.label, tx, r.y + (it.sub ? r.h * 0.36 : r.h / 2), ls, lc, 'left', 900, maxTW);
+        if (it.sub) E.text(it.sub, tx, r.y + r.h * 0.72, ss, sc, 'left', 700, maxTW);
+      }
       if (E.input.mode === 'keyboard') E.text(String(i + 1), r.x + r.w - 20, r.y + 20, 14, lightTxt ? 'rgba(255,255,255,.7)' : '#8d7a5e');
     });
     drawHintBar();
@@ -635,7 +667,7 @@ const E = (() => {
     ctx.fillStyle = 'rgba(42,30,18,.68)'; ctx.fillRect(0, y - 20, W, 40);
     let hints;
     if (mode === 'pad') { const g = { xbox: ['A', 'B'], ps: ['✕', '○'], switch: ['B', 'A'] }[E.input.padType]; hints = [['✥', 'move'], [g[0], 'select'], [g[1], 'back']]; }
-    else hints = [['↑↓', 'move'], ['Space', 'select'], ['1-5', 'pick'], ['Esc', 'back']];
+    else hints = [['↑↓', 'move'], ['Space', 'select'], ['1-9', 'pick'], ['Esc', 'back']];
     let x = 20;
     for (const [k, l] of hints) {
       ctx.font = '800 15px system-ui'; const kw = ctx.measureText(k).width + 14;
@@ -807,9 +839,12 @@ const E = (() => {
     }
     E.openMenu({ title: 'UPDATING…', sub: 'Checking server for the latest build (' + E.cache + ')', items: [] });
     try {
-      // Verify server is reachable BEFORE touching any offline cache!
-      const res = await fetch('./index.html?upd=' + Date.now(), { cache: 'no-store' });
+      // Verify the server is reachable BEFORE touching any offline cache. sw.js is never cached
+      // (and ?upd bypasses the worker), so this fails when offline instead of answering from the cache.
+      const res = await fetch('./sw.js?upd=' + Date.now(), { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
+      const body = await res.text();
+      if (!/claybrigade-/.test(body)) throw new Error('unexpected reply');
       // Only clear this game's own caches (GitHub Pages shares origin across sites)
       if ('caches' in window) {
         const ks = await caches.keys();
@@ -871,44 +906,101 @@ const E = (() => {
   }
   E.openPause = openPause;
 
-  function openFieldGuide(page) {
-    page = page || 0;
-    const perPage = 5, totalPages = Math.ceil(E.FOES.length / perPage);
-    const slice = E.FOES.slice(page * perPage, page * perPage + perPage);
-    const items = slice.map(f => {
-      const known = E.meta.seen.includes(f.k);
-      return {
-        label: known ? f.name + '  (' + f.tier + ')' : '???  (' + f.tier + ')',
-        sub: known ? f.tip : 'Encounter this enemy in battle to unlock intel',
-        col: known ? f.col : '#9c927d',
-        disabled: !known,
-        act: () => openFieldGuide(page),
-      };
-    });
-    if (totalPages > 1) {
-      const nextP = (page + 1) % totalPages;
-      items.push({ label: 'Next Page (' + (page + 1) + '/' + totalPages + ')', key: 'N', col: '#3d8ed9', act: () => openFieldGuide(nextP) });
-    }
-    items.push({ label: 'Back to Toy Box', key: 'B', tone: 'olive', act: () => openToyBox() });
+  // ---------- Field Guide: enemies & bosses, each with a detail page ----------
+  const dots = (v, steps) => { let n = 1; for (const t of steps) if (v > t) n++; return '●'.repeat(n) + '○'.repeat(steps.length + 1 - n); };
+  function openFieldGuide() {
+    const m = E.meta, bossKnown = E.BOSSES.filter((b, i) => m.bossSeen.includes(i)).length;
+    const killTotal = Object.values(m.kills).reduce((a, b) => a + b, 0);
     E.openMenu({
       title: 'FIELD GUIDE',
-      sub: 'Enemy intel discovered: ' + E.meta.seen.length + '/' + E.FOES.length,
-      back: openToyBox,
-      items, itemH: 60, gap: 8, top: Math.max(E.safeTop + 124, H * 0.17),
+      sub: 'Intel on everything you have met in battle',
+      back: showLaunch,
+      items: [
+        { label: 'Enemies  (' + m.seen.length + '/' + E.FOES.length + ')', sub: 'Toughness, speed, how to beat them · ' + killTotal + ' defeated', key: 'E', col: '#c84238', icon: 'grunt_0', h: 72, act: () => openFoeList(0) },
+        { label: 'Bosses  (' + bossKnown + '/' + E.BOSSES.length + ')', sub: 'The four stage bosses and how to break them', key: 'O', col: '#a8503a', h: 72, act: () => openBossList() },
+        { label: 'Back', key: 'B', tone: 'olive', act: showLaunch },
+      ],
+      itemH: 60, gap: 10, top: Math.max(E.safeTop + 150, H * 0.22),
     });
   }
   E.openFieldGuide = openFieldGuide;
+  function openFoeList(page) {
+    const perPage = 6, totalPages = Math.ceil(E.FOES.length / perPage);
+    page = Math.max(0, Math.min(totalPages - 1, page || 0));
+    const items = E.FOES.slice(page * perPage, page * perPage + perPage).map(f => {
+      const known = E.meta.seen.includes(f.k), kills = E.meta.kills[f.k] || 0;
+      return {
+        label: known ? f.name : '???',
+        sub: known ? f.tier + ' · ' + kills + ' defeated · tap for intel' : f.tier + ' · meet it in battle to unlock',
+        col: known ? f.col : '#9c927d', icon: known ? E.FOE_ICON[f.k] : null,
+        disabled: !known, act: () => openFoe(f.k, page),
+      };
+    });
+    if (totalPages > 1) items.push({ label: 'Next page  (' + (page + 1) + '/' + totalPages + ')', key: 'N', col: '#3d8ed9', h: 48, act: () => openFoeList((page + 1) % totalPages) });
+    items.push({ label: 'Back', key: 'B', tone: 'olive', h: 48, act: openFieldGuide });
+    E.openMenu({
+      title: 'ENEMIES',
+      sub: 'Intel discovered: ' + E.meta.seen.length + '/' + E.FOES.length,
+      back: openFieldGuide,
+      items, itemH: 58, gap: 8, top: Math.max(E.safeTop + 124, H * 0.17),
+    });
+  }
+  function openFoe(k, page) {
+    const f = E.FOES.find(x => x.k === k), st = (E.FOE_STATS || {})[k];
+    if (!f) return openFoeList(page);
+    const speed = !st ? '?' : k === 'heli' ? 'Flies' : st.sp === 0 ? 'Stays put' : dots(st.sp, [25, 40, 60, 130]);
+    const hit = !st ? '?' : k === 'heli' ? 'Bombs' : dots(st.dmg, [14, 17, 22, 30]);
+    E.openMenu({
+      title: f.name.toUpperCase(), titleCol: '#ffe0c8',
+      sub: f.tier + ' · ' + (E.meta.kills[k] || 0) + ' defeated',
+      back: () => openFoeList(page),
+      items: [
+        { info: true, label: 'Intel', sub: f.tip, wrapSub: true, col: f.col, icon: E.FOE_ICON[k], h: 92 },
+        { info: true, label: 'Toughness  ' + (st ? dots(st.hp, [20, 40, 80, 150]) : '?'), sub: 'Speed  ' + speed + '     Hits  ' + hit, col: f.col, h: 64 },
+        { info: true, label: 'How to beat it', sub: f.beat || 'Keep shooting!', wrapSub: true, col: '#6b8c42', h: 92 },
+        { label: 'Back', key: 'B', tone: 'olive', h: 52, act: () => openFoeList(page) },
+      ],
+      itemH: 60, gap: 9, top: Math.max(E.safeTop + 150, H * 0.2),
+    });
+  }
+  E.openBossList = () => openBossList();
+  function openBossList() {
+    const m = E.meta;
+    const items = E.BOSSES.map((b, i) => {
+      const known = m.bossSeen.includes(i), beaten = m.bestStage > i;
+      return {
+        label: known ? b.name + (beaten ? '  ✓' : '') : '???',
+        sub: known ? b.stage + (beaten ? ' · defeated · tap for intel' : ' · not beaten yet · tap for intel') : b.stage + ' · reach it to unlock',
+        col: known ? b.col : '#9c927d', disabled: !known, act: () => openBoss(i),
+      };
+    });
+    items.push({ label: 'Back', key: 'B', tone: 'olive', h: 50, act: openFieldGuide });
+    E.openMenu({ title: 'BOSSES', sub: 'Stage bosses met: ' + E.BOSSES.filter((b, i) => m.bossSeen.includes(i)).length + '/4', back: openFieldGuide, items, itemH: 62, gap: 9, top: Math.max(E.safeTop + 140, H * 0.2) });
+  }
+  function openBoss(i) {
+    const b = E.BOSSES[i], beaten = E.meta.bestStage > i;
+    E.openMenu({
+      title: b.name.toUpperCase(), titleCol: '#ffe0c8',
+      sub: b.stage + (beaten ? ' · defeated' : ' · not beaten yet'),
+      back: openBossList,
+      items: [
+        { info: true, label: 'How to beat it', sub: b.tip, wrapSub: true, col: b.col, h: 96 },
+        { label: 'Back', key: 'B', tone: 'olive', h: 52, act: openBossList },
+      ],
+      itemH: 60, gap: 10, top: Math.max(E.safeTop + 150, H * 0.22),
+    });
+  }
 
+  // ---------- Command Strikes shop (buy & equip) ----------
   function openStrikes() {
     const m = E.meta;
     const items = E.STRIKES.map(s => {
       const owned = m.strikes.includes(s.k), eq = m.strike === s.k;
       return {
-        label: s.name + (eq ? '  [EQUIPPED]' : owned ? '  [EQUIP]' : '   ● ' + s.cost),
-        sub: owned ? s.desc : s.desc + (m.bank < s.cost ? ' · need ' + (s.cost - m.bank) : ' · Tap to unlock'),
+        label: s.name + (eq ? '  ✓ EQUIPPED' : owned ? '' : '   ● ' + s.cost),
+        sub: s.desc + (eq ? '' : owned ? ' · tap to equip' : m.bank < s.cost ? ' · need ' + (s.cost - m.bank) + ' more' : ' · tap to buy & equip'),
         col: eq ? '#6b8c42' : owned ? s.col : m.bank >= s.cost ? '#e5b43c' : '#b8ad96',
-        icon: s.icon,
-        bgIcon: s.icon,
+        icon: s.icon, bgIcon: s.icon,
         disabled: !owned && m.bank < s.cost,
         act: () => {
           if (!owned) { m.bank -= s.cost; m.strikes.push(s.k); E.sfx('fuse'); }
@@ -917,60 +1009,78 @@ const E = (() => {
         },
       };
     });
-    items.push({ label: 'Back to Toy Box', key: 'B', tone: 'olive', act: () => openToyBox() });
+    items.push({ label: 'Back', key: 'B', tone: 'olive', h: 48, act: showLaunch });
     E.openMenu({
       title: 'COMMAND STRIKES',
-      sub: 'Banked coins: ' + m.bank + ' · Unlock & equip your active support skill',
-      back: openToyBox,
-      items, itemH: 58, gap: 8, top: Math.max(E.safeTop + 116, H * 0.155),
+      sub: 'Bank: ● ' + m.bank + ' · buy once, equip one for your runs',
+      back: showLaunch,
+      items, itemH: 60, gap: 8, top: Math.max(E.safeTop + 116, H * 0.155),
     });
   }
   E.openStrikes = openStrikes;
 
-  function openToyBox() {
+  // ---------- Upgrades (permanent Toy Box perks) ----------
+  function openToyBox(backFn) {
+    const back = typeof backFn === 'function' ? backFn : showLaunch;
     const m = E.meta;
-    const kits = Object.keys(E.KITS).filter(k => E.KITS[k].req());
     const items = E.META_UPS.map(u => {
       const lv = m.up[u.k] || 0, maxed = lv >= u.max, cost = u.base + lv * u.step;
       return {
         label: u.name + '  ' + '★'.repeat(lv) + '☆'.repeat(u.max - lv) + (maxed ? '  MAX' : '   ● ' + cost),
-        sub: maxed ? u.desc + ' (Maxed)' : u.desc + (m.bank < cost ? ' · need ' + (cost - m.bank) + ' more' : ''),
+        sub: maxed ? u.desc + ' (maxed)' : u.desc + (m.bank < cost ? ' · need ' + (cost - m.bank) + ' more' : ''),
         col: maxed ? '#6b8c42' : m.bank >= cost ? '#e5b43c' : '#9c927d',
         disabled: maxed || m.bank < cost,
-        act: () => { m.bank -= cost; m.up[u.k] = lv + 1; E.saveMeta(); E.sfx('gateGood'); openToyBox(); },
+        act: () => { m.bank -= cost; m.up[u.k] = lv + 1; E.saveMeta(); E.sfx('gateGood'); openToyBox(back); },
       };
     });
-    const kInfo = E.KITS[m.kit] || E.KITS.infantry;
-    const nextKit = kits[(kits.indexOf(m.kit) + 1) % kits.length];
-    const stInfo = E.strikeObj();
-    items.push({
-      label: 'Command Strike: ' + stInfo.name,
-      sub: 'Unlock Mortar, Airstrike, Battleship Battery & Gunship',
-      col: stInfo.col,
-      act: () => openStrikes(),
-    });
-    items.push({
-      label: 'Starter Kit: ' + kInfo.name + '  ·  Intel ' + m.seen.length + '/' + E.FOES.length,
-      sub: kInfo.desc + ' · Tap to switch to ' + E.KITS[nextKit].name,
-      col: '#c95c3c',
-      act: () => { m.kit = nextKit; E.saveMeta(); openToyBox(); },
-    });
-    items.push({
-      label: 'Field Guide  (' + m.seen.length + '/' + E.FOES.length + ')',
-      sub: 'Browse discovered enemies & higher-tier threats',
-      col: '#3d8ed9',
-      act: () => openFieldGuide(0),
-    });
-    items.push({ label: 'Back', key: 'B', tone: 'olive', act: () => showLaunch() });
+    items.push({ label: 'Back', key: 'B', tone: 'olive', h: 50, act: back });
     const stars = m.stars.reduce((a, b) => a + b, 0);
     E.openMenu({
-      title: 'TOY BOX',
-      sub: 'Bank: ' + m.bank + ' · Medals: ' + stars + '/12 · Clears: ' + m.clears,
-      back: showLaunch,
-      items, itemH: 54, gap: 7, top: Math.max(E.safeTop + 114, H * 0.15),
+      title: 'UPGRADES',
+      sub: 'Bank: ● ' + m.bank + ' · Medals: ' + stars + '/12 · Clears: ' + m.clears,
+      back,
+      items, itemH: 62, gap: 9, top: Math.max(E.safeTop + 130, H * 0.18),
     });
   }
   E.openToyBox = openToyBox;
+
+  // ---------- run setup pickers ----------
+  function openDifficulty() {
+    const m = E.meta, cur = E.diffObj();
+    const items = E.DIFFS.map(d => {
+      const ok = d.req();
+      return {
+        label: d.badge + '  ' + d.name + (d.k === cur.k ? '  ✓' : ''),
+        sub: ok ? d.desc : '🔒 ' + d.reqTxt,
+        col: ok ? d.col : '#9c927d', disabled: !ok,
+        act: () => { m.diff = d.k; E.saveMeta(); showLaunch(); },
+      };
+    });
+    if (m.endlessUnlocked) {
+      items.push({
+        label: 'Mode: ' + (m.mode === 'endless' ? 'Endless Siege' : '4-Stage Campaign'),
+        sub: m.mode === 'endless' ? 'Infinite waves & deep enemy reveals · tap to switch' : 'March to the Fortress Gate · tap to switch',
+        key: 'E', col: '#6b8c42', act: () => { m.mode = m.mode === 'endless' ? 'campaign' : 'endless'; E.saveMeta(); openDifficulty(); },
+      });
+    }
+    items.push({ label: 'Back', key: 'B', tone: 'olive', h: 50, act: showLaunch });
+    E.openMenu({ title: 'DIFFICULTY', sub: 'Harder levels pay more coins and bring new enemies', back: showLaunch, items, itemH: 62, gap: 9, top: Math.max(E.safeTop + 140, H * 0.2) });
+  }
+  const KIT_LOCK = { general: 'Clear Commander to unlock' };
+  function openKits() {
+    const m = E.meta;
+    const items = Object.keys(E.KITS).map(k => {
+      const kit = E.KITS[k], ok = kit.req();
+      return {
+        label: kit.name + (m.kit === k ? '  ✓' : ''),
+        sub: ok ? kit.desc : '🔒 ' + (KIT_LOCK[k] || 'Locked'),
+        col: ok ? '#c95c3c' : '#9c927d', disabled: !ok,
+        act: () => { m.kit = k; E.saveMeta(); showLaunch(); },
+      };
+    });
+    items.push({ label: 'Back', key: 'B', tone: 'olive', h: 50, act: showLaunch });
+    E.openMenu({ title: 'STARTER KIT', sub: 'What you start each run with', back: showLaunch, items, itemH: 62, gap: 9, top: Math.max(E.safeTop + 140, H * 0.2) });
+  }
 
   function endRun(win, reason) {
     E.scene = 'over'; E.sfx(win ? 'win' : 'lose');
@@ -983,7 +1093,7 @@ const E = (() => {
       sub: (reason ? reason + ' · ' : '') + st + (bankGain > 0 ? '\n+' + bankGain + ' coins banked in Toy Box!' : ''),
       items: [
         { label: 'Play again', key: 'R', tone: 'olive', act: () => startRun() },
-        { label: 'Toy Box (Bank: ' + E.meta.bank + ')', key: 'U', col: '#e5b43c', act: () => openToyBox() },
+        { label: 'Upgrades  ·  ● ' + E.meta.bank, key: 'U', col: '#e5b43c', act: () => openToyBox() },
         { label: 'Title screen', key: 'T', act: () => { E.scene = 'launch'; showLaunch(); } },
       ],
     });
@@ -1013,32 +1123,19 @@ const E = (() => {
     E.scene = 'launch';
     updateBgm();
     const m = E.meta, df = E.diffObj();
-    const unlocked = E.DIFFS.filter(d => d.req());
-    const nextLocked = E.DIFFS.find(d => !d.req());
     const modeLabel = m.mode === 'endless' ? 'LAUNCH ENDLESS' : 'LAUNCH';
+    const kit = E.KITS[m.kit] && E.KITS[m.kit].req() ? E.KITS[m.kit] : E.KITS.infantry;
+    const st = E.strikeObj(), bossKnown = E.BOSSES.filter((b, i) => m.bossSeen.includes(i)).length;
+    const upsLeft = E.META_UPS.filter(u => (m.up[u.k] || 0) < u.max && m.bank >= u.base + (m.up[u.k] || 0) * u.step).length;
+    const strikeBuy = E.STRIKES.filter(s => !m.strikes.includes(s.k) && m.bank >= s.cost).length;
     const items = [
-      { label: modeLabel, sub: df.badge + ' ' + df.name + ' · Kit: ' + (E.KITS[m.kit] || E.KITS.infantry).name, key: 'L', heroBtn: true, h: 76, act: () => { unlockAudio(); window.focus(); cv.focus(); startRun(); } },
-      {
-        label: 'Difficulty: ' + df.name + ' ' + df.badge,
-        sub: unlocked.length > 1 ? df.desc + ' · Tap to cycle' : df.desc + (nextLocked ? ' · Next: ' + nextLocked.reqTxt : ''),
-        key: 'D', col: df.col, h: 56,
-        act: () => {
-          if (unlocked.length <= 1) { showLaunch(); return; }
-          const idx = unlocked.findIndex(x => x.k === df.k);
-          m.diff = unlocked[(idx + 1) % unlocked.length].k;
-          E.saveMeta(); showLaunch();
-        },
-      },
-      { label: 'Toy Box & Field Guide  ·  ● ' + m.bank, sub: 'Upgrades, starter kits & enemy intel (' + m.seen.length + '/' + E.FOES.length + ')', key: 'U', col: '#e5b43c', h: 58, act: () => openToyBox() },
+      { label: modeLabel, sub: df.badge + ' ' + df.name + ' · ' + kit.name + ' · ' + st.name, key: 'L', heroBtn: true, h: 74, act: () => { unlockAudio(); window.focus(); cv.focus(); startRun(); } },
+      { half: true, label: df.badge + ' ' + df.name, sub: m.mode === 'endless' ? 'Difficulty · Endless' : 'Difficulty', key: 'D', col: df.col, h: 58, act: openDifficulty },
+      { half: true, label: kit.name, sub: 'Starter kit', key: 'K', col: '#c95c3c', h: 58, act: openKits },
+      { half: true, label: 'Strikes', sub: st.name + (strikeBuy ? ' · ' + strikeBuy + ' to buy' : ''), key: 'C', col: st.col, icon: st.icon, h: 58, act: openStrikes },
+      { half: true, label: 'Field Guide', sub: 'Intel ' + m.seen.length + '/' + E.FOES.length + ' · Bosses ' + bossKnown + '/4', key: 'F', col: '#3d8ed9', h: 58, act: openFieldGuide },
+      { label: 'Upgrades  ·  ● ' + m.bank, sub: upsLeft ? upsLeft + ' upgrade' + (upsLeft > 1 ? 's' : '') + ' ready to buy' : 'Permanent perks for every run', key: 'U', col: '#e5b43c', h: 54, act: () => openToyBox() },
     ];
-    if (m.endlessUnlocked) {
-      items.push({
-        label: 'Mode: ' + (m.mode === 'endless' ? 'Endless Siege' : '4-Stage Campaign'),
-        sub: m.mode === 'endless' ? 'Infinite waves & deep enemy reveals' : 'March to the Fortress Gate',
-        key: 'E', col: '#6b8c42', h: 54,
-        act: () => { m.mode = m.mode === 'endless' ? 'campaign' : 'endless'; E.saveMeta(); showLaunch(); },
-      });
-    }
     E.openMenu({ title: '', noDim: true, big: true, items, top: () => launchMetrics().btnTop, itemH: 60, gap: 10 });
   }
 
@@ -1085,7 +1182,8 @@ const E = (() => {
     if (nowPlaying && E.scene !== 'splash') {
       const np = nowPlaying;
       const a = np.t < 0.35 ? np.t / 0.35 : np.t > np.life - 0.5 ? Math.max(0, (np.life - np.t) / 0.5) : 1;
-      const ny = H - (E.scene === 'play' ? 76 : 62) - E.safeBot;
+      const hintBar = E.menu && E.input.mode !== 'touch';  // keep clear of the keyboard / pad hint bar
+      const ny = H - (E.scene === 'play' ? 76 : 62) - (hintBar ? 44 : 0) - E.safeBot;
       const nx = E.scene === 'play' && E.settings.side === 'left' ? W - 266 : 14;
       ctx.save();
       ctx.globalAlpha = a * 0.96;
@@ -1204,7 +1302,7 @@ const E = (() => {
     E.t += 1 / 60;
 
     // Auto-sized matte-clay instructions card (never clips!)
-    E.clayRect(28, L.infoY, W - 56, L.infoH, 14, 'rgba(244,232,206,.92)', '#c7b28a', 'rgba(255,255,245,.45)', false);
+    if (L.infoH) E.clayRect(28, L.infoY, W - 56, L.infoH, 14, 'rgba(244,232,206,.92)', '#c7b28a', 'rgba(255,255,245,.45)', false);
     const firstLineY = L.infoY + (L.infoH - (L.lines.length - 1) * L.lh) / 2;
     L.lines.forEach((l, i) => E.text(l, W / 2, firstLineY + i * L.lh, 13.5, '#473623', 'center', 700));
 
@@ -1596,26 +1694,28 @@ const E = (() => {
     if (n >= 3 && !G.rallied && !slide && E.rnd() < 0.2) { if (E.rnd() < .5) row.L = null; else row.R = null; }
     G.rows.push(row);
   }
+  const FOE_STATS = {
+    grunt:    { r: 17, hp: 22,  sp: 42,  dmg: 16, col: '#d84540' },
+    runner:   { r: 13, hp: 13,  sp: 138, dmg: 11, col: '#e87838' },
+    brute:    { r: 30, hp: 195, sp: 19,  dmg: 34, col: '#a32c35' },
+    heli:     { r: 24, hp: 100, sp: 0,   dmg: 0,  col: '#b8363a' },
+    mortar:   { r: 18, hp: 68,  sp: 0,   dmg: 16, col: '#c04434' },
+    apc:      { r: 30, hp: 245, sp: 23,  dmg: 34, col: '#962832' },
+    // v5 Progressive Reveal Matte-Clay Enemies:
+    fuel:     { r: 19, hp: 30,  sp: 35,  dmg: 16, col: '#e85d38' },
+    bombcart: { r: 20, hp: 38,  sp: 148, dmg: 26, col: '#d99828' },
+    shield:   { r: 23, hp: 78,  sp: 27,  dmg: 24, col: '#7a8a5e' },
+    para:     { r: 17, hp: 26,  sp: 42,  dmg: 15, col: '#d6a45c' },
+    sniper:   { r: 18, hp: 56,  sp: 0,   dmg: 24, col: '#e03c52' },
+    medic:    { r: 24, hp: 110, sp: 24,  dmg: 16, col: '#5aa864' },
+    commando: { r: 19, hp: 92,  sp: 54,  dmg: 22, col: '#8c2230' },
+    sapper:   { r: 21, hp: 98,  sp: 34,  dmg: 20, col: '#a87d48' },
+  };
+  E.FOE_STATS = FOE_STATS;
   function spawnEnemy(kind, x, y, extra) {
     const m = hpMul(diff()) * (G.df ? G.df.hp : 1), st = stageIdx();
     const turbo = !!(extra && extra.turbo);
-    const d = {
-      grunt:    { r: 17, hp: 22,  sp: 42,  dmg: 16, col: '#d84540' },
-      runner:   { r: 13, hp: 13,  sp: 138, dmg: 11, col: '#e87838' },
-      brute:    { r: 30, hp: 195, sp: 19,  dmg: 34, col: '#a32c35' },
-      heli:     { r: 24, hp: 100, sp: 0,   dmg: 0,  col: '#b8363a' },
-      mortar:   { r: 18, hp: 68,  sp: 0,   dmg: 16, col: '#c04434' },
-      apc:      { r: 30, hp: 245, sp: 23,  dmg: 34, col: '#962832' },
-      // v5 Progressive Reveal Matte-Clay Enemies:
-      fuel:     { r: 19, hp: 30,  sp: 35,  dmg: 16, col: '#e85d38' },
-      bombcart: { r: 20, hp: turbo ? 56 : 38, sp: turbo ? 188 : 148, dmg: turbo ? 34 : 26, col: '#d99828' },
-      shield:   { r: 23, hp: 78,  sp: 27,  dmg: 24, col: '#7a8a5e' },
-      para:     { r: 17, hp: 26,  sp: 42,  dmg: 15, col: '#d6a45c' },
-      sniper:   { r: 18, hp: 56,  sp: 0,   dmg: 24, col: '#e03c52' },
-      medic:    { r: 24, hp: 110, sp: 24,  dmg: 16, col: '#5aa864' },
-      commando: { r: 19, hp: 92,  sp: 54,  dmg: 22, col: '#8c2230' },
-      sapper:   { r: 21, hp: 98,  sp: 34,  dmg: 20, col: '#a87d48' },
-    }[kind];
+    const d = turbo && kind === 'bombcart' ? { r: 20, hp: 56, sp: 188, dmg: 34, col: '#d99828' } : FOE_STATS[kind];
     if (!d) return;
     E.discoverFoe(kind);
     const maxHp = d.hp * m * HARD[st];
@@ -1840,6 +1940,7 @@ const E = (() => {
       { ox: k === 3 ? -(dims[0] / 2 - 38) : -88, oy: k === 3 ? -8 : 8, r: k === 3 ? 34 : 26, hp: Math.round(hp * 0.22), max: Math.round(hp * 0.22), hitT: 0, dead: false },
       { ox: k === 3 ? (dims[0] / 2 - 38) : 88,   oy: k === 3 ? -8 : 8, r: k === 3 ? 34 : 26, hp: Math.round(hp * 0.22), max: Math.round(hp * 0.22), hitT: 0, dead: false },
     ] : [];
+    if (!E.meta.bossSeen.includes(k)) { E.meta.bossSeen.push(k); E.saveMeta(); }
     G.boss = { kind: k, name: S.boss + (G.stage >= 4 ? ' MK' + (loop + 1) : ''), x: W / 2, y: -90, ty: E.safeTop + (k === 3 ? 255 : k === 0 ? 235 : 195), w: dims[0], h: dims[1], hp, max: hp, specRes, resT: 0, resPopT: 0, fireT: 2.1, spawnT: 4.2, markT: 3, hitT: 0, ph: 0, slit: 0, slitT: [0, 0, 0], turAng: Math.PI / 2, towers, vx: 0, bank: 0, muzzleT: 0, washT: 0, smokeT: 0, dead: false };
     if (FIXED[k]) E.pop(W / 2, H * 0.42 + 54, 'HALT! Smash the towers!', '#ffe875', 26);
     G.rows.length = 0; G.crates.length = 0; E.sfx('boom'); G.shake = .4;
@@ -2316,6 +2417,7 @@ const E = (() => {
       if (e.slowT > 0) e.slowT -= dt;
       if (e.hp <= 0) {
         g.kills++;
+        E.meta.kills[e.kind] = (E.meta.kills[e.kind] || 0) + 1;  // Field Guide tally (saved at run end)
         const big = e.kind === 'brute' || e.kind === 'apc' || e.kind === 'heli' || e.kind === 'medic' || e.kind === 'shield';
         g.charge = Math.min(100, g.charge + (big ? 11 : 3.5));
         E.burst(e.x, e.y, e.col, big ? 14 : 6);
