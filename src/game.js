@@ -700,7 +700,7 @@
     g.airstrikes.length = 0; g.salvos.length = 0; g.supportHeli = null; g.battleship = null; g.cameo = null; g.homers.length = 0;
     // Snappier Stage 2+ opening pressure so Pine Road hits the ground running!
     g.rallyT = 0; g.gateT = 2.0; g.waveT = 0.6; g.bruteT = 7.5; g.crateT = 15; g.bombT = 4.2; g.heliT = 3.5; g.mortarT = 5.5; g.barT = 6.5; g.specT = 4.0; g.banner = 3.0;
-    seedProps();
+    // Roadside props are not reshuffled here (they used to swap in place); the new stage's props roll in as old ones scroll off.
   }
 
   // ---------- update ----------
