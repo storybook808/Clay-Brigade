@@ -335,26 +335,28 @@
     if (n >= 3 && !G.rallied && !slide && E.rnd() < 0.2) { if (E.rnd() < .5) row.L = null; else row.R = null; }
     G.rows.push(row);
   }
+  const FOE_STATS = {
+    grunt:    { r: 17, hp: 22,  sp: 42,  dmg: 16, col: '#d84540' },
+    runner:   { r: 13, hp: 13,  sp: 138, dmg: 11, col: '#e87838' },
+    brute:    { r: 30, hp: 195, sp: 19,  dmg: 34, col: '#a32c35' },
+    heli:     { r: 24, hp: 100, sp: 0,   dmg: 0,  col: '#b8363a' },
+    mortar:   { r: 18, hp: 68,  sp: 0,   dmg: 16, col: '#c04434' },
+    apc:      { r: 30, hp: 245, sp: 23,  dmg: 34, col: '#962832' },
+    // v5 Progressive Reveal Matte-Clay Enemies:
+    fuel:     { r: 19, hp: 30,  sp: 35,  dmg: 16, col: '#e85d38' },
+    bombcart: { r: 20, hp: 38,  sp: 148, dmg: 26, col: '#d99828' },
+    shield:   { r: 23, hp: 78,  sp: 27,  dmg: 24, col: '#7a8a5e' },
+    para:     { r: 17, hp: 26,  sp: 42,  dmg: 15, col: '#d6a45c' },
+    sniper:   { r: 18, hp: 56,  sp: 0,   dmg: 24, col: '#e03c52' },
+    medic:    { r: 24, hp: 110, sp: 24,  dmg: 16, col: '#5aa864' },
+    commando: { r: 19, hp: 92,  sp: 54,  dmg: 22, col: '#8c2230' },
+    sapper:   { r: 21, hp: 98,  sp: 34,  dmg: 20, col: '#a87d48' },
+  };
+  E.FOE_STATS = FOE_STATS;
   function spawnEnemy(kind, x, y, extra) {
     const m = hpMul(diff()) * (G.df ? G.df.hp : 1), st = stageIdx();
     const turbo = !!(extra && extra.turbo);
-    const d = {
-      grunt:    { r: 17, hp: 22,  sp: 42,  dmg: 16, col: '#d84540' },
-      runner:   { r: 13, hp: 13,  sp: 138, dmg: 11, col: '#e87838' },
-      brute:    { r: 30, hp: 195, sp: 19,  dmg: 34, col: '#a32c35' },
-      heli:     { r: 24, hp: 100, sp: 0,   dmg: 0,  col: '#b8363a' },
-      mortar:   { r: 18, hp: 68,  sp: 0,   dmg: 16, col: '#c04434' },
-      apc:      { r: 30, hp: 245, sp: 23,  dmg: 34, col: '#962832' },
-      // v5 Progressive Reveal Matte-Clay Enemies:
-      fuel:     { r: 19, hp: 30,  sp: 35,  dmg: 16, col: '#e85d38' },
-      bombcart: { r: 20, hp: turbo ? 56 : 38, sp: turbo ? 188 : 148, dmg: turbo ? 34 : 26, col: '#d99828' },
-      shield:   { r: 23, hp: 78,  sp: 27,  dmg: 24, col: '#7a8a5e' },
-      para:     { r: 17, hp: 26,  sp: 42,  dmg: 15, col: '#d6a45c' },
-      sniper:   { r: 18, hp: 56,  sp: 0,   dmg: 24, col: '#e03c52' },
-      medic:    { r: 24, hp: 110, sp: 24,  dmg: 16, col: '#5aa864' },
-      commando: { r: 19, hp: 92,  sp: 54,  dmg: 22, col: '#8c2230' },
-      sapper:   { r: 21, hp: 98,  sp: 34,  dmg: 20, col: '#a87d48' },
-    }[kind];
+    const d = turbo && kind === 'bombcart' ? { r: 20, hp: 56, sp: 188, dmg: 34, col: '#d99828' } : FOE_STATS[kind];
     if (!d) return;
     E.discoverFoe(kind);
     const maxHp = d.hp * m * HARD[st];
@@ -579,6 +581,7 @@
       { ox: k === 3 ? -(dims[0] / 2 - 38) : -88, oy: k === 3 ? -8 : 8, r: k === 3 ? 34 : 26, hp: Math.round(hp * 0.22), max: Math.round(hp * 0.22), hitT: 0, dead: false },
       { ox: k === 3 ? (dims[0] / 2 - 38) : 88,   oy: k === 3 ? -8 : 8, r: k === 3 ? 34 : 26, hp: Math.round(hp * 0.22), max: Math.round(hp * 0.22), hitT: 0, dead: false },
     ] : [];
+    if (!E.meta.bossSeen.includes(k)) { E.meta.bossSeen.push(k); E.saveMeta(); }
     G.boss = { kind: k, name: S.boss + (G.stage >= 4 ? ' MK' + (loop + 1) : ''), x: W / 2, y: -90, ty: E.safeTop + (k === 3 ? 255 : k === 0 ? 235 : 195), w: dims[0], h: dims[1], hp, max: hp, specRes, resT: 0, resPopT: 0, fireT: 2.1, spawnT: 4.2, markT: 3, hitT: 0, ph: 0, slit: 0, slitT: [0, 0, 0], turAng: Math.PI / 2, towers, vx: 0, bank: 0, muzzleT: 0, washT: 0, smokeT: 0, dead: false };
     if (FIXED[k]) E.pop(W / 2, H * 0.42 + 54, 'HALT! Smash the towers!', '#ffe875', 26);
     G.rows.length = 0; G.crates.length = 0; E.sfx('boom'); G.shake = .4;
@@ -1055,6 +1058,7 @@
       if (e.slowT > 0) e.slowT -= dt;
       if (e.hp <= 0) {
         g.kills++;
+        E.meta.kills[e.kind] = (E.meta.kills[e.kind] || 0) + 1;  // Field Guide tally (saved at run end)
         const big = e.kind === 'brute' || e.kind === 'apc' || e.kind === 'heli' || e.kind === 'medic' || e.kind === 'shield';
         g.charge = Math.min(100, g.charge + (big ? 11 : 3.5));
         E.burst(e.x, e.y, e.col, big ? 14 : 6);
