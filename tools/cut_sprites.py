@@ -30,6 +30,7 @@ SHEETS = [
     ('mortar.jpg', 2, 2, [(1, 'mortar_fire'), (2, 'mortar_nest'), (3, 'mortar_34')], 145, {}),
     # batch 3 (Dec 19): bosses with damage stages, APC, red helicopter with separate rotor, barricades, red gun soldiers
     ('boss_bunker.png', 2, 2, [(0, 'bunker_0'), (1, 'bunker_1'), (2, 'bunker_2')], 260, {}),
+    ('boss_bunker_nest.png', 2, 2, [(0, 'nest_0'), (1, 'nest_fire'), (2, 'nest_1'), (3, 'nest_2')], 160, {}),
     ('boss_gunship.png', 2, 2, [(0, 'gunship_0'), (1, 'gunship_1'), (2, 'gunship_2')], 260, {}),
     ('boss_tank.png', 2, 2, [(0, 'htank_0'), (1, 'htank_1'), (2, 'htank_2')], 240, {}),
     ('boss_fortress.png', 2, 2, [(0, 'fort_0'), (1, 'fort_1'), (2, 'fort_2')], 220, {}),

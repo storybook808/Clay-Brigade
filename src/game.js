@@ -2123,6 +2123,22 @@
       if (bs.slitT[1] > 0) { ctx.fillStyle = 'rgba(255,225,89,.85)'; E.roundRect(bs.x - 26, bs.y + 30, 52, 10, 5); ctx.fill(); }
       for (let ti = 0; ti < bs.towers.length; ti++) {
         const tw = bs.towers[ti], tx = bs.x + tw.ox, ty = bs.y + tw.oy;
+        if (sprOk('nest_0') && sprOk('nest_2')) { // Gemini clay gun nest: intact / firing / damaged / rubble
+          const NW = 84, top = ty - 36; // same width + top edge for every state so the dome doesn't jump
+          const firing = !tw.dead && bs.slitT[ti === 0 ? 0 : 2] > 0;
+          const k = tw.dead ? 'nest_2' : firing && sprOk('nest_fire') ? 'nest_fire' : tw.hp < tw.max * 0.5 && sprOk('nest_1') ? 'nest_1' : 'nest_0';
+          const im = SPR[k], w = k === 'nest_1' ? NW * 1.08 : k === 'nest_2' ? NW * 1.07 : NW, h = w * im.naturalHeight / im.naturalWidth;
+          if (!tw.dead) clayShadow(ctx, tx, ty + 26, 34, 9, false);
+          ctx.save(); ctx.translate(tx, top);
+          if (!tw.dead && tw.hitT > 0) ctx.scale(1.06, 0.95);
+          ctx.drawImage(im, -w / 2, 0, w, h);
+          ctx.restore();
+          if (!tw.dead) {
+            ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(tx - 18, ty + 54, 36, 5);
+            ctx.fillStyle = '#ffe159'; ctx.fillRect(tx - 18, ty + 54, 36 * Math.max(0, tw.hp / tw.max), 5);
+          }
+          continue;
+        }
         if (tw.dead) { ctx.fillStyle = '#474239'; ctx.beginPath(); ctx.arc(tx, ty, 20, 0, 7); ctx.fill(); continue; }
         const ts = tw.hitT > 0 ? 1.1 : 1;
         ctx.save(); ctx.translate(tx, ty); ctx.scale(ts, 2 - ts);
