@@ -57,12 +57,12 @@
   const ARMY_DMG = 0.08;
   const MAX_ARMY = 999;
 
-  // Smoother, fairer 4-stage escalation (still climbs to epic Fortress siege)
+  // Smoother, fairer 4-stage escalation (still climbs to epic Fortress siege); specRes = Boss Strike Armor (Command Strike damage reduction)
   const STAGES = [
-    { name: 'Outskirts', boss: 'BUNKER',        hp: 26000,   news: 'Grunts, runners & fuel carriers. Shoot gates up and smash the Bunker!' },
-    { name: 'Pine Road', boss: 'GUNSHIP',       hp: 250000,  news: 'NEW: wind-up bomb carts & bombing helicopters. Watch the red circles!' },
-    { name: 'Badlands',  boss: 'HEAVY TANK',    hp: 1500000, news: 'NEW: clay shield-bearers, mortar teams, and armored APCs.' },
-    { name: 'Fortress',  boss: 'FORTRESS GATE', hp: 9800000, news: 'Shoot the RALLY crate to muster an ARMY & storm the brick Fortress!' },
+    { name: 'Outskirts', boss: 'BUNKER',        hp: 26000,   specRes: 0.55, news: 'Grunts, runners & fuel carriers. Shoot gates up and smash the Bunker!' },
+    { name: 'Pine Road', boss: 'GUNSHIP',       hp: 250000,  specRes: 0.62, news: 'NEW: wind-up bomb carts & bombing helicopters. Watch the red circles!' },
+    { name: 'Badlands',  boss: 'HEAVY TANK',    hp: 1500000, specRes: 0.68, news: 'NEW: clay shield-bearers, mortar teams, and armored APCs.' },
+    { name: 'Fortress',  boss: 'FORTRESS GATE', hp: 9800000, specRes: 0.74, news: 'Shoot the RALLY crate to muster an ARMY & storm the brick Fortress!' },
   ];
   const stageIdx = () => G.stage % 4;
   const loopMul = () => Math.pow(1.85, Math.floor(G.stage / 4));
@@ -164,7 +164,7 @@
       for (const i of [0, 1, 2]) E.textOutline('→', x + xs[i] + 60, y + 26, 24, '#fff4cf', '#5a3d14');
     },
     summary: () => (G.armyPeak ? 'Army ' + G.armyPeak + ' · ' : '') + 'Stage ' + (G.stage + 1) + ' · coins ' + G.coinsTotal + ' · kills ' + G.kills + ' · ' + GUNS[G.gun].name + ' · ' + VEH[G.veh].name,
-    summaryObj: () => ({ t: +E.t.toFixed(1), hp: Math.round(G.hero.hp), st: { dmg: +G.st.dmg.toFixed(1), rate: +G.st.rate.toFixed(2), shots: G.st.shots, pierce: G.st.pierce }, dps: Math.round(dps()), kills: G.kills, gates: G.gatesTaken, gateHits: G.gateHits, streak: G.streak, charge: Math.round(G.charge), boss: G.boss && Math.round(G.boss.hp), bossMax: G.boss && G.boss.max, enemies: G.enemies.length, bullets: G.bullets.length, marks: G.marks.length, stage: G.stage + 1, coins: G.coinsTotal, army: Math.round(G.army), armyPeak: G.armyPeak, rallied: G.rallied, won: G.won, gun: GUNS[G.gun].name, veh: VEH[G.veh].name, allies: G.allies.length, evos: G.evos, lvl: G.lvl, fusions: G.fusions, relics: Object.keys(G.relics), types: JSON.stringify(G.build.types), pas: JSON.stringify(G.build.passives), log: G.log.slice(-20) }),
+    summaryObj: () => ({ t: +E.t.toFixed(1), hp: Math.round(G.hero.hp), st: { dmg: +G.st.dmg.toFixed(1), rate: +G.st.rate.toFixed(2), shots: G.st.shots, pierce: G.st.pierce }, dps: Math.round(dps()), kills: G.kills, gates: G.gatesTaken, gateHits: G.gateHits, streak: G.streak, charge: Math.round(G.charge), boss: G.boss && Math.round(G.boss.hp), bossMax: G.boss && G.boss.max, bossSpecRes: G.boss && +G.boss.specRes.toFixed(2), enemies: G.enemies.length, bullets: G.bullets.length, marks: G.marks.length, stage: G.stage + 1, coins: G.coinsTotal, army: Math.round(G.army), armyPeak: G.armyPeak, rallied: G.rallied, won: G.won, gun: GUNS[G.gun].name, veh: VEH[G.veh].name, allies: G.allies.length, evos: G.evos, lvl: G.lvl, fusions: G.fusions, relics: Object.keys(G.relics), types: JSON.stringify(G.build.types), pas: JSON.stringify(G.build.passives), log: G.log.slice(-20) }),
   };
 
   const heroY = () => G && G.hero.y ? G.hero.y : H * 0.8;
@@ -226,16 +226,16 @@
       E.pop(W / 2, H * 0.46, 'FIELD HOWITZER!', '#d9ff9c', 36);
       E.sfx('boom'); g.shake = 0.42;
       g.cameo = { key: 'howitzer_fire', t: 0, life: 1.35, h: 126 };
-      const dmg = Math.max(gunDmg() * 11, dps() * 0.9);
+      const dmg = Math.max(gunDmg() * 11, dps() * 0.8);
       for (let i = 0; i < 5; i++) {
         const bx = 95 + i * ((W - 190) / 4);
-        g.bullets.push({ x: bx, y: H - 24, vx: 0, vy: -1080, dmg, pierce: 99, bounce: 0, hitSet: null, kind: 'rocket', arty: 1 });
+        g.bullets.push({ x: bx, y: H - 24, vx: 0, vy: -1080, dmg, pierce: 99, bounce: 0, hitSet: null, kind: 'rocket', arty: 1, special: 1 });
         E.puff(bx, H - 36, 14, '#efe4cc', 3);
       }
     } else if (st.k === 'mlrs') {
       E.pop(W / 2, H * 0.46, 'ROCKET BATTERY!', '#ffd485', 36);
       g.cameo = { key: 'mlrs_fire', t: 0, life: 1.5, h: 132 };
-      const dmg = Math.max(gunDmg() * 6.5, dps() * 0.55);
+      const dmg = Math.max(gunDmg() * 6.5, dps() * 0.38);
       for (let i = 0; i < 10; i++) {
         g.homers.push({ x: W / 2 + E.rr(-55, 55), y: H - 30, vx: E.rr(-180, 180), vy: -420, t: -i * 0.06, life: 2.0, dmg });
       }
@@ -246,12 +246,12 @@
       E.pop(W / 2, H * 0.46, 'BATTLESHIP BATTERY!', '#ffad85', 36);
       E.sfx('boom'); g.shake = 0.45;
       g.battleship = { t: 0, life: 1.55 };
-      const dmg = Math.max(gunDmg() * 19, dps() * 1.45);
+      const dmg = Math.max(gunDmg() * 19, dps() * 1.15);
       for (let i = 0; i < 3; i++) {
         const pick = targets.length ? targets[i % targets.length] : null;
         const tx = pick ? Math.max(70, Math.min(W - 70, pick.x + E.rr(-24, 24))) : 110 + i * 160;
         const ty = pick ? Math.max(120, Math.min(heroY() - 100, pick.y + E.rr(-20, 20))) : 220 + i * 85;
-        g.salvos.push({ x: tx, y: ty, t: -i * 0.16, life: 0.58, r: 148, dmg });
+        g.salvos.push({ x: tx, y: ty, t: -i * 0.16, life: 0.58, r: 148, dmg, specPierce: 0.12 });
       }
     } else if (st.k === 'gunship') {
       E.pop(W / 2, H * 0.46, 'ALLIED GUNSHIP INBOUND!', '#c8ff8a', 34);
@@ -266,7 +266,7 @@
         const pick = targets.length ? targets[i % targets.length] : null;
         const tx = pick ? Math.max(55, Math.min(W - 55, pick.x + E.rr(-35, 35))) : 90 + i * 120;
         const ty = pick ? Math.max(110, Math.min(heroY() - 90, pick.y + E.rr(-25, 25))) : E.rr(160, heroY() - 140);
-        g.shells.push({ x: h.x + E.rr(-20, 20), y: heroY() - 28, tx, ty, t: -i * 0.08, life: 0.42, dmg, big: 1 });
+        g.shells.push({ x: h.x + E.rr(-20, 20), y: heroY() - 28, tx, ty, t: -i * 0.08, life: 0.42, dmg, big: 1, special: 1 });
       }
     }
     g.log.push(Math.round(E.t) + 's STRIKE:' + st.k);
@@ -551,14 +551,35 @@
     const r = E.pick(rewards), hp = 50 * hpMul(diff());
     G.crates.push({ x: oppX, y: -40, w: 64, h: 52, hp, max: hp, reward: r, hitT: 0 });
   }
+  // Boss Special-Ability Damage Reduction (Strike Armor) helper — keeps strikes explosive vs waves while preventing boss melts
+  function bossSpecMul(bs, pierce) {
+    const effRes = Math.max(0, (bs && bs.specRes ? bs.specRes : 0) - (pierce || 0));
+    return Math.max(0.18, 1 - effRes);
+  }
+  function hitBossSpec(bs, raw, x, y, pierce) {
+    if (!bs || G.won) return 0;
+    const mul = bossSpecMul(bs, pierce);
+    const dealt = raw * mul;
+    bs.hp -= dealt;
+    bs.hitT = Math.max(bs.hitT, 0.08);
+    bs.resT = 0.4;
+    if (bs.resPopT <= 0 && mul < 0.99) {
+      bs.resPopT = 0.65;
+      E.pop(x !== undefined ? x : bs.x, (y !== undefined ? y : bs.y) - 18, 'STRIKE ARMOR −' + Math.round((1 - mul) * 100) + '%', '#d0e2f7', 16);
+    }
+    return dealt;
+  }
+
   function spawnBoss() {
     const k = stageIdx(), S = STAGES[k], hp = Math.round(S.hp * loopMul() * (G.df ? G.df.hp : 1));
+    const loop = Math.floor(G.stage / 4);
+    const specRes = Math.min(0.82, (S.specRes || 0.55) + (G.diffIdx || 0) * 0.03 + loop * 0.03);
     const dims = [[250, 100], [200, 84], [190, 126], [W - 26, 134]][k];
     const towers = FIXED[k] ? [
       { ox: k === 3 ? -(dims[0] / 2 - 38) : -88, oy: k === 3 ? -8 : 8, r: k === 3 ? 34 : 26, hp: Math.round(hp * 0.22), max: Math.round(hp * 0.22), hitT: 0, dead: false },
       { ox: k === 3 ? (dims[0] / 2 - 38) : 88,   oy: k === 3 ? -8 : 8, r: k === 3 ? 34 : 26, hp: Math.round(hp * 0.22), max: Math.round(hp * 0.22), hitT: 0, dead: false },
     ] : [];
-    G.boss = { kind: k, name: S.boss + (G.stage >= 4 ? ' MK' + (Math.floor(G.stage / 4) + 1) : ''), x: W / 2, y: -90, ty: E.safeTop + (k === 3 ? 255 : k === 0 ? 235 : 195), w: dims[0], h: dims[1], hp, max: hp, fireT: 2.1, spawnT: 4.2, markT: 3, hitT: 0, ph: 0, slit: 0, slitT: [0, 0, 0], turAng: Math.PI / 2, towers, vx: 0, bank: 0, muzzleT: 0, washT: 0, smokeT: 0, dead: false };
+    G.boss = { kind: k, name: S.boss + (G.stage >= 4 ? ' MK' + (loop + 1) : ''), x: W / 2, y: -90, ty: E.safeTop + (k === 3 ? 255 : k === 0 ? 235 : 195), w: dims[0], h: dims[1], hp, max: hp, specRes, resT: 0, resPopT: 0, fireT: 2.1, spawnT: 4.2, markT: 3, hitT: 0, ph: 0, slit: 0, slitT: [0, 0, 0], turAng: Math.PI / 2, towers, vx: 0, bank: 0, muzzleT: 0, washT: 0, smokeT: 0, dead: false };
     if (FIXED[k]) E.pop(W / 2, H * 0.42 + 54, 'HALT! Smash the towers!', '#ffe875', 26);
     G.rows.length = 0; G.crates.length = 0; E.sfx('boom'); G.shake = .4;
     E.pop(W / 2, H * 0.42, G.boss.name + '!', '#ff8570', k === 3 ? 42 : 52);
@@ -745,7 +766,7 @@
           g.bullets.push({ x: d.x, y: d.y - 8, vx: 0, vy: -900, dmg: dm * ARMY_DMG * g.army / kk, pierce: pc, bounce: 0, hitSet: null, army: 1, kind: 'std' });
         }
       }
-      h.flash = 0.05; h.recoil = Math.min(1, h.recoil + 0.55); E.sfx('shoot');
+      h.flash = 0.026; h.recoil = Math.min(1, h.recoil + 0.55); E.sfx('shoot');
     }
 
     // aiming tank turret & vehicle weapons
@@ -774,7 +795,10 @@
       E.sfx('boom');
       for (const e of g.enemies) if (Math.hypot(e.x - sh.tx, e.y - sh.ty) < rad + e.r) { e.hp -= sh.dmg; e.hitT = .1; }
       for (const c of g.crates) if (Math.hypot(c.x - sh.tx, c.y - sh.ty) < rad + c.w * .4) { c.hp -= sh.dmg * 0.7; c.hitT = .1; }
-      if (g.boss && Math.abs(g.boss.x - sh.tx) < g.boss.w / 2 + rad * .5 && Math.abs(g.boss.y - sh.ty) < g.boss.h / 2 + rad * .7) { g.boss.hp -= sh.dmg; g.boss.hitT = .09; }
+      if (g.boss && Math.abs(g.boss.x - sh.tx) < g.boss.w / 2 + rad * .5 && Math.abs(g.boss.y - sh.ty) < g.boss.h / 2 + rad * .7) {
+        if (sh.special) hitBossSpec(g.boss, sh.dmg, sh.tx, sh.ty, sh.specPierce);
+        else { g.boss.hp -= sh.dmg; g.boss.hitT = .09; }
+      }
     }
     // Carpet Airstrike bomber sweeps diagonally dropping 7 carpet bombs
     for (let i = g.airstrikes.length - 1; i >= 0; i--) {
@@ -789,7 +813,7 @@
         E.burst(dx, dy, '#e87a38', 14); E.puff(dx, dy, 20, '#f0e2c8', 5); E.sfx('boom'); g.shake = Math.max(g.shake, 0.28);
         for (const e of g.enemies) if (Math.hypot(e.x - dx, e.y - dy) < 115 + e.r) { e.hp -= as.dmg; e.hitT = 0.1; }
         for (const c of g.crates) if (Math.hypot(c.x - dx, c.y - dy) < 115) { c.hp -= as.dmg * 0.75; c.hitT = 0.1; }
-        if (g.boss && Math.hypot(g.boss.x - dx, g.boss.y - dy) < 140 + g.boss.w * 0.35) { g.boss.hp -= as.dmg * 0.85; g.boss.hitT = 0.08; }
+        if (g.boss && Math.hypot(g.boss.x - dx, g.boss.y - dy) < 140 + g.boss.w * 0.35) hitBossSpec(g.boss, as.dmg * 0.85, dx, dy);
       }
       if (as.t >= as.life) g.airstrikes.splice(i, 1);
     }
@@ -813,7 +837,7 @@
         addDecal('crater', hr.x, hr.y, 16);
         E.burst(hr.x, hr.y, '#e87a38', 10); E.puff(hr.x, hr.y, 14, '#efe4cc', 3); E.sfx('boom');
         for (const e of g.enemies) if (Math.hypot(e.x - hr.x, e.y - hr.y) < 76 + e.r) { e.hp -= hr.dmg; e.hitT = 0.1; }
-        if (g.boss && Math.hypot(g.boss.x - hr.x, g.boss.y - hr.y) < 90 + g.boss.w * 0.35) { g.boss.hp -= hr.dmg; g.boss.hitT = 0.08; }
+        if (g.boss && Math.hypot(g.boss.x - hr.x, g.boss.y - hr.y) < 90 + g.boss.w * 0.35) hitBossSpec(g.boss, hr.dmg, hr.x, hr.y);
       }
     }
     // Battleship broadside cameo timer
@@ -827,7 +851,7 @@
       E.sfx('boom'); g.shake = 0.55; E.triggerHitstop(0.035);
       for (const e of g.enemies) if (Math.hypot(e.x - sv.x, e.y - sv.y) < sv.r + e.r) { e.hp -= sv.dmg; e.hitT = 0.14; }
       for (const c of g.crates) if (Math.hypot(c.x - sv.x, c.y - sv.y) < sv.r) { c.hp -= sv.dmg * 0.8; c.hitT = 0.12; }
-      if (g.boss && Math.abs(g.boss.x - sv.x) < g.boss.w / 2 + sv.r * 0.65 && Math.abs(g.boss.y - sv.y) < g.boss.h / 2 + sv.r * 0.65) { g.boss.hp -= sv.dmg; g.boss.hitT = 0.12; }
+      if (g.boss && Math.abs(g.boss.x - sv.x) < g.boss.w / 2 + sv.r * 0.65 && Math.abs(g.boss.y - sv.y) < g.boss.h / 2 + sv.r * 0.65) hitBossSpec(g.boss, sv.dmg, sv.x, sv.y, sv.specPierce);
     }
     // Allied Gunship sweeping overhead firing twin cannons + rockets!
     if (g.supportHeli) {
@@ -838,13 +862,13 @@
       sh.y = heroY() - 165 + Math.sin(sh.t * 4) * 8;
       if ((sh.fireT -= dt) <= 0 && sh.t < sh.life - 0.4) {
         sh.fireT = 0.11;
-        for (const ox of [-22, 22]) g.bullets.push({ x: sh.x + ox, y: sh.y - 18, vx: 0, vy: -960, dmg: gunDmg() * 0.9, pierce: 1, bounce: 0, hitSet: null, kind: 'mini' });
+        for (const ox of [-22, 22]) g.bullets.push({ x: sh.x + ox, y: sh.y - 18, vx: 0, vy: -960, dmg: gunDmg() * 0.9, pierce: 1, bounce: 0, hitSet: null, kind: 'mini', special: 1 });
         E.sfx('shoot');
       }
       if ((sh.rocketT -= dt) <= 0 && sh.t < sh.life - 0.5) {
         sh.rocketT = 0.72;
         const tgt = g.boss || g.enemies.filter(e => e.y < sh.y && e.y > 0).sort((a, b) => b.max - a.max)[0];
-        if (tgt) { g.shells.push({ x: sh.x, y: sh.y - 20, tx: tgt.x, ty: tgt.y, t: 0, life: 0.36, dmg: gunDmg() * 5.5 }); E.sfx('flip'); }
+        if (tgt) { g.shells.push({ x: sh.x, y: sh.y - 20, tx: tgt.x, ty: tgt.y, t: 0, life: 0.36, dmg: gunDmg() * 5.5, special: 1 }); E.sfx('flip'); }
       }
       if (sh.t >= sh.life) g.supportHeli = null;
     }
@@ -964,8 +988,10 @@
           if (tw.dead) continue;
           const tx = bs.x + tw.ox, ty = bs.y + tw.oy;
           if (Math.hypot(b.x - tx, b.y - ty) < tw.r + 6) {
-            const dealt = b.dmg * (1 + F.burn);
+            const baseDealt = b.arty ? b.dmg : b.dmg * (1 + F.burn);
+            const dealt = b.special ? baseDealt * bossSpecMul(bs, b.specPierce) : baseDealt;
             tw.hp -= dealt; tw.hitT = .08; bs.hp -= dealt * 0.45; bs.hitT = .04;
+            if (b.special) bs.resT = 0.4;
             if (F.boom) E.puff(b.x, b.y, 10, '#f2d085', 2);
             if (tw.hp <= 0) {
               tw.dead = true; bs.hp = Math.max(1, bs.hp - bs.max * 0.14);
@@ -980,7 +1006,8 @@
         }
         if (hitTower) { g.bullets.splice(i, 1); continue; }
         if (Math.abs(b.x - bs.x) < bs.w / 2 && Math.abs(b.y - bs.y) < bs.h / 2) {
-          bs.hp -= b.dmg * (1 + F.burn); bs.hitT = .06;
+          if (b.special) hitBossSpec(bs, b.arty ? b.dmg : b.dmg * (1 + F.burn), b.x, b.y, b.specPierce);
+          else { bs.hp -= b.dmg * (1 + F.burn); bs.hitT = .06; }
           if (F.boom) E.puff(b.x, b.y, 9, '#f2d085', 2);
           g.bullets.splice(i, 1); E.sfx('hit'); continue;
         }
@@ -1228,6 +1255,8 @@
     const bs = g.boss;
     if (bs && !g.won) {
       bs.ph += dt; if (bs.hitT > 0) bs.hitT -= dt;
+      if (bs.resT > 0) bs.resT -= dt;
+      if (bs.resPopT > 0) bs.resPopT -= dt;
       if (bs.muzzleT > 0) bs.muzzleT -= dt;
       for (const tw of bs.towers) if (tw.hitT > 0) tw.hitT -= dt;
       bs.y += (bs.ty - bs.y) * Math.min(1, dt * 2);
@@ -1639,31 +1668,30 @@
     }
   }
   function rotorBlur(ctx, r, big) {
-    const a = (performance.now() / (big ? 24 : 28)) % 6.283;
-    // Translucent motion-blur rotor disc + specular light-sweep wedge
-    const dg = ctx.createRadialGradient(0, 0, r * 0.12, 0, 0, r);
-    dg.addColorStop(0, 'rgba(35,34,30,.10)');
-    dg.addColorStop(0.82, 'rgba(42,40,36,.20)');
-    dg.addColorStop(0.95, 'rgba(255,250,232,.28)');
+    const a = (performance.now() / (big ? 28 : 34)) % 6.283;
+    // Subtle translucent motion-blur sweep (no loud pale outer ring!)
+    const dg = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r);
+    dg.addColorStop(0, 'rgba(35,34,30,.04)');
+    dg.addColorStop(0.75, 'rgba(42,40,36,.09)');
     dg.addColorStop(1, 'rgba(42,40,36,0)');
     ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
 
-    // Sweeping specular motion arc
-    ctx.strokeStyle = 'rgba(255,250,235,.32)'; ctx.lineWidth = big ? 4 : 2.5;
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.86, a, a + 0.9); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.86, a + Math.PI, a + Math.PI + 0.9); ctx.stroke();
+    // Soft sweeping motion-blur arcs trailing the tips
+    ctx.strokeStyle = 'rgba(70,68,62,.20)'; ctx.lineWidth = big ? 3.5 : 2;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.88, a - 0.55, a); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.88, a + Math.PI - 0.55, a + Math.PI); ctx.stroke();
 
-    // 4 fast-spinning tapered matte-clay rotor blades + motion-blur ghosts
-    const bw = big ? 9 : 6;
+    // 4 crisp fast-spinning tapered matte-clay rotor blades + motion-blur ghosts
+    const bw = big ? 9 : 6.5;
     for (let g = 1; g >= 0; g--) {
-      ctx.save(); ctx.rotate(a - g * 0.24);
-      ctx.globalAlpha = g ? 0.28 : 0.88;
+      ctx.save(); ctx.rotate(a - g * 0.22);
+      ctx.globalAlpha = g ? 0.24 : 0.92;
       for (let i = 0; i < 4; i++) {
         ctx.rotate(Math.PI / 2);
-        ctx.fillStyle = '#2d2d2a';
+        ctx.fillStyle = '#383a39';
         E.roundRect(-bw / 2, -r, bw, r, bw / 2); ctx.fill();
         if (!g) {
-          ctx.fillStyle = '#62625b';
+          ctx.fillStyle = '#686b66';
           ctx.fillRect(-bw * 0.24, -r + 5, bw * 0.45, r - 10);
           ctx.fillStyle = '#e5b83c'; // yellow safety tip stripe
           ctx.fillRect(-bw * 0.42, -r + 3, bw * 0.84, big ? 7 : 5);
@@ -1673,10 +1701,10 @@
     }
     ctx.globalAlpha = 1;
     // Sculpted 3D matte-clay central rotor hub cap
-    const hr = big ? 13 : 8;
+    const hr = big ? 13 : 8.5;
     ctx.fillStyle = '#2e2d28'; ctx.beginPath(); ctx.arc(0, 0, hr, 0, 7); ctx.fill();
     ctx.fillStyle = '#5c5a52'; ctx.beginPath(); ctx.arc(-1, -1.5, hr * 0.78, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,252,240,.45)'; ctx.beginPath(); ctx.arc(-hr * 0.28, -hr * 0.3, hr * 0.32, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,252,240,.42)'; ctx.beginPath(); ctx.arc(-hr * 0.28, -hr * 0.3, hr * 0.32, 0, 7); ctx.fill();
   }
   function drawClayGunOverlay(ctx, gun, veh) {
     if (gun < 2 || veh >= 3) return;
@@ -1730,13 +1758,17 @@
         spr(ctx, 'tank_hull', 0, 0, 90);
         // Rotating clay turret pivoting cleanly on the hull turret ring!
         ctx.save(); ctx.translate(0, -2); ctx.rotate(turAng + Math.PI / 2);
-        const im = SPR.tank_turret, th = 78, tw = th * im.naturalWidth / im.naturalHeight;
-        ctx.drawImage(im, -tw / 2, -th * 0.69 + turRec * 6, tw, th);
+        const im = SPR.tank_turret, th = 82, tw = th * im.naturalWidth / im.naturalHeight;
+        ctx.drawImage(im, -tw / 2, -th * 0.69 + turRec * 4, tw, th);
         ctx.restore();
       } else if (veh === 3) {
         spr(ctx, 'tank_n', 0, -8, 92);
       } else if (veh === 4) {
-        spr(ctx, 'heli_n', 0, 0, 104); rotorBlur(ctx, 50);
+        spr(ctx, sprOk('heli_n_body') ? 'heli_n_body' : 'heli_n', 0, 0, 104);
+        // Spinning tail-rotor blur + true spinning 4-blade main rotor centered right on the mast!
+        ctx.fillStyle = 'rgba(45,44,40,.32)';
+        ctx.beginPath(); ctx.ellipse(-5, 36, 3, 10 + Math.sin(E.t * 42) * 2.5, 0, 0, 7); ctx.fill();
+        ctx.save(); ctx.translate(0, -31); rotorBlur(ctx, 48, false); ctx.restore();
       } else {
         spr(ctx, soldier, 0, -4, 54);
       }
@@ -1996,8 +2028,8 @@
         ctx.fillStyle = bs.muzzleT > 0 ? '#ffe875' : '#e05038';
         ctx.beginPath(); ctx.arc(px, 21, bs.muzzleT > 0 ? 7 : 4.5, 0, 7); ctx.fill();
       }
-      // Red-tinted clay helicopter fuselage
-      const rh = redTint('heli_s');
+      // Red-tinted clay helicopter fuselage (rotorless body so spinning blades have zero frozen ghost blades!)
+      const rh = redTint('heli_s_body') || redTint('heli_s');
       if (rh) {
         const hh = 152, ww = hh * rh.width / rh.height;
         ctx.drawImage(rh, -ww / 2, -hh / 2, ww, hh);
@@ -2011,9 +2043,9 @@
       if (bs.hp < bs.max / 2 && Math.floor(E.t * 10) % 2) {
         ctx.fillStyle = '#ffdf59'; ctx.beginPath(); ctx.arc(0, 14, 6, 0, 7); ctx.fill();
       }
-      // Prominent fast-spinning 4-blade clay main rotor + specular motion disc + hub cap!
-      ctx.translate(0, 6);
-      rotorBlur(ctx, 88, true);
+      // Prominent fast-spinning 4-blade clay main rotor centered directly on the mast!
+      ctx.translate(0, -14);
+      rotorBlur(ctx, 84, true);
       ctx.restore();
     } else if (bs.kind === 2) { // Heavy Tank Boss — uses cached red-tinted tank_hull + aiming tank_turret!
       clayShadow(ctx, bs.x, bs.y + 22, 74, 44, false);
@@ -2064,6 +2096,11 @@
       ctx.fillStyle = '#d8453a'; ctx.beginPath(); ctx.moveTo(bs.x + 2, Y - 50); ctx.lineTo(bs.x + 28, Y - 43 + Math.sin(E.t * 8) * 2.5); ctx.lineTo(bs.x + 2, Y - 35); ctx.closePath(); ctx.fill();
     }
     if (bs.hitT > 0 && bs.kind !== 1) { ctx.fillStyle = 'rgba(255,248,225,.24)'; E.roundRect(X, Y, bs.w, bs.h, 16); ctx.fill(); }
+    if (bs.resT > 0 && !dying) {
+      ctx.strokeStyle = 'rgba(175,212,248,' + Math.min(0.85, bs.resT * 2.2) + ')';
+      ctx.lineWidth = 4;
+      E.roundRect(X - 4, Y - 4, bs.w + 8, bs.h + 8, 18); ctx.stroke();
+    }
     if (!dying) E.textOutline(Math.max(0, Math.ceil(bs.hp)) + '', bs.x + jx, bs.kind === 3 ? Y + 24 : bs.kind === 1 ? bs.y + jy - 62 : bs.y + jy, 28, '#fff4cf', '#4a1b14');
     ctx.restore();
   }
@@ -2149,10 +2186,11 @@
       if (e.kind === 'heli') {
         clayShadow(ctx, 0, 0, 24, 10, true);
         ctx.scale(sq, 2 - sq);
-        const rh = redTint('heli_s');
+        const rh = redTint('heli_s_body') || redTint('heli_s');
         if (rh) {
           const hh = 84, ww = hh * rh.width / rh.height;
-          ctx.drawImage(rh, -ww / 2, -hh / 2, ww, hh); rotorBlur(ctx, 40);
+          ctx.drawImage(rh, -ww / 2, -hh / 2, ww, hh);
+          ctx.save(); ctx.translate(0, -8); rotorBlur(ctx, 40, false); ctx.restore();
         } else {
           E.clayRect(-16, -20, 32, 40, 12, e.col, '#7a221d', null, false);
         }
@@ -2457,12 +2495,37 @@
       const sh = g.supportHeli;
       clayShadow(ctx, sh.x, sh.y, 44, 18, true);
       ctx.save(); ctx.translate(sh.x, sh.y);
-      if (sprOk('heli_n')) spr(ctx, 'heli_n', 0, 0, 96);
-      rotorBlur(ctx, 50, false);
+      const hk = sprOk('heli_n_body') ? 'heli_n_body' : 'heli_n';
+      if (sprOk(hk)) spr(ctx, hk, 0, 0, 96);
+      ctx.translate(0, -28.6);
+      rotorBlur(ctx, 44, false);
       ctx.restore();
     }
+    // Crisp, vehicle-accurate fading muzzle sparks (replaces the floating solid circle in front of Tank & Helicopter!)
     if (h.flash > 0) {
-      ctx.fillStyle = '#fff5b8'; ctx.beginPath(); ctx.arc(h.x + (g.veh === 3 ? 6 : 0), hy - 22 - GUNS[g.gun].len * 0.65, 8, 0, 7); ctx.fill();
+      const ff = Math.min(1, h.flash / 0.026);
+      ctx.globalAlpha = ff * 0.85;
+      if (g.veh === 3) {
+        // Tiny hull MG spark; main turret cannon flare appears at the actual rotating barrel tip on cannon recoil
+        ctx.fillStyle = '#fff5b8'; ctx.beginPath(); ctx.arc(h.x + 11, hy - 33, 2.6 * ff, 0, 7); ctx.fill();
+      } else if (g.veh === 4) {
+        // Twin stub-wing weapon pod sparks on the helicopter
+        ctx.fillStyle = '#fff5b8';
+        ctx.beginPath(); ctx.arc(h.x - 25, hy - 6, 3.2 * ff, 0, 7); ctx.arc(h.x + 25, hy - 6, 3.2 * ff, 0, 7); ctx.fill();
+      } else {
+        const my = hy - 22 - GUNS[g.gun].len * 0.45;
+        ctx.fillStyle = '#ffe680'; ctx.beginPath(); ctx.arc(h.x, my, 4.2 * ff, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fffef0'; ctx.beginPath(); ctx.arc(h.x, my, 2.1 * ff, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (g.veh === 3 && h.turRec > 0.55) {
+      const cf = (h.turRec - 0.55) / 0.45;
+      const mx = h.x + Math.cos(h.turAng) * 54, my = hy - 2 + Math.sin(h.turAng) * 54;
+      ctx.globalAlpha = cf * 0.9;
+      ctx.fillStyle = '#ffd258'; ctx.beginPath(); ctx.arc(mx, my, 6.5 * cf, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fffef0'; ctx.beginPath(); ctx.arc(mx, my, 3.2 * cf, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
     }
     ctx.globalAlpha = 1;
     ctx.restore();
@@ -2524,7 +2587,7 @@
     if (bs) { ctx.fillStyle = '#cf483a'; E.roundRect(left + 10, top + 34, (bw - 20) * Math.max(0, bs.hp / bs.max), 12, 5); ctx.fill(); }
     else { ctx.fillStyle = '#d88c3a'; E.roundRect(left + 10, top + 34, (bw - 20) * Math.min(1, g.sT / MARCH), 12, 5); ctx.fill(); }
     E.text('S' + (g.stage + 1) + ' ' + STAGES[stageIdx()].name + ' · ' + (g.df ? g.df.badge : '★'), left + 14, top + 40, 10, '#fffdf5', 'left', 900);
-    E.text(bs ? bs.name : 'BOSS ' + Math.max(0, Math.ceil(MARCH - g.sT)) + 's', left + bw - 14, top + 40, 10, '#4a2c14', 'right', 900);
+    E.text(bs ? bs.name + ' · 🛡-' + Math.round((bs.specRes || 0) * 100) + '%' : 'BOSS ' + Math.max(0, Math.ceil(MARCH - g.sT)) + 's', left + bw - 14, top + 40, 10, bs && bs.resT > 0 ? '#d8eeff' : '#4a2c14', 'right', 900);
 
     // 4 compact clay stat chips
     const chips = [

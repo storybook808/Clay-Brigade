@@ -93,7 +93,7 @@ const E = (() => {
     { k: 'howitzer',   name: 'Field Howitzer',     btn: 'HOWITZER',  cost: 45,  col: '#7e8f48', icon: 'howitzer_34', desc: '5 piercing heavy artillery blasts' },
     { k: 'mlrs',       name: 'Rocket Battery',     btn: 'ROCKETS',   cost: 70,  col: '#c96b38', icon: 'mlrs_34',     desc: '10 homing clay rockets swarm foes' },
     { k: 'airstrike',  name: 'Carpet Airstrike',   btn: 'AIRSTRIKE', cost: 95,  col: '#3d8ed9', icon: 'bomber_34',   desc: 'Heavy clay bomber drops 7 bombs' },
-    { k: 'battleship', name: 'Battleship Battery', btn: 'BATTERY',   cost: 125, col: '#c84b3a', icon: 'ship_34',     desc: '3 colossal naval broadside blasts' },
+    { k: 'battleship', name: 'Battleship Battery', btn: 'BATTERY',   cost: 125, col: '#c84b3a', icon: 'ship_34',     desc: '3 colossal naval blasts (+12% boss pierce)' },
     { k: 'gunship',    name: 'Allied Gunship',     btn: 'GUNSHIP',   cost: 155, col: '#6b8c42', icon: 'heli_s',      desc: 'Allied clay chopper sweeps for 4.5s' },
   ];
   E.strikeObj = () => E.STRIKES.find(s => s.k === E.meta.strike) || E.STRIKES[0];
