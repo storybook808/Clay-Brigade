@@ -271,6 +271,7 @@ const E = (() => {
   E.bgmState = () => ({ track: bgmCur, menuLoaded: !!BGM_TRACKS.menu.buf, mainLoaded: !!BGM_TRACKS.main.buf, clockworkLoaded: !!BGM_TRACKS.clockwork.buf, siegeLoaded: !!BGM_TRACKS.siege.buf, bossLoaded: !!BGM_TRACKS.boss.buf, vol: E.settings.bgm, mode: E.settings.track });
 
   function unlockAudio() {
+    if (document.hidden) return; // never wake audio while the app is going away
     if (!ac) {
       try {
         ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -322,11 +323,11 @@ const E = (() => {
   };
   // pitched blip for combo ladders: n = semitones above A4
   E.blip = (n, type) => {
-    if (!ac || ac.state !== 'running' || budget <= 0) return; budget--; master.gain.value = E.settings.sfx;
+    if (!ac || ac.state !== 'running' || budget <= 0 || document.hidden) return; budget--; master.gain.value = E.settings.sfx;
     const f = 440 * Math.pow(2, Math.min(36, n) / 12); try { tone(f, .09, type || 'triangle', .15, f * 1.4); } catch (e) {}
   };
   E.sfx = name => {
-    if (!ac || ac.state !== 'running' || budget <= 0) return;
+    if (!ac || ac.state !== 'running' || budget <= 0 || document.hidden) return;
     const now = performance.now(); if (lastPlay[name] && now - lastPlay[name] < 45) return;
     lastPlay[name] = now; budget--; master.gain.value = E.settings.sfx;
     try { SFX[name] && SFX[name](); } catch (e) {}
@@ -384,6 +385,13 @@ const E = (() => {
   });
   function up(e) {
     const p = ptrs.get(e.pointerId); if (!p) return; ptrs.delete(e.pointerId);
+    // A cancelled touch (iOS home/app-switcher swipe, system gesture) is not a tap: clean up silently.
+    // It used to count as a tap and play the 'pick' blip right as the app closed.
+    if (e.type === 'pointercancel' || document.hidden) {
+      if (p.isStick) E.input.stick = null;
+      if (p.btn) E.held[p.btn.id] = false;
+      return;
+    }
     unlockAudio();
     if (p.isStick) { E.input.stick = null; return; }
     if (E.scene === 'splash') { enterMainMenu(); return; }
@@ -392,7 +400,7 @@ const E = (() => {
     if (E.game && E.game.onPointer) E.game.onPointer('up', p.x, p.y, p);
   }
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  addEventListener('click', unlockAudio); addEventListener('touchend', unlockAudio);
+  addEventListener('click', unlockAudio); addEventListener('touchend', e => { if (!document.hidden) unlockAudio(); });
   cv.addEventListener('wheel', e => { if (E.menu) { e.preventDefault(); } }, { passive: false });
 
   const padPrev = [];
