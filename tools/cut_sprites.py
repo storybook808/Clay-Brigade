@@ -23,6 +23,11 @@ SHEETS = [
     ('tank.jpg', 2, 2, [(0, 'tank_hull'), (1, 'tank_turret'), (2, 'tank_n'), (3, 'tank_34')], 0, {'sheet_h': 190}),
     ('pickups.jpg', 2, 2, [(0, 'coin'), (1, 'gem'), (2, 'crate_evo'), (3, 'crate_rally')], 110, {}),
     ('gates.jpg', 2, 2, [(0, 'gate_blue'), (1, 'gate_red'), (2, 'gate_gold'), (3, 'gate_grey')], 90, {}),
+    ('battleship.jpg', 2, 2, [(0, 'ship_n'), (2, 'ship_fire'), (3, 'ship_34')], 180, {}),
+    ('howitzer.jpg', 2, 2, [(2, 'howitzer_fire'), (3, 'howitzer_34')], 150, {}),
+    ('mlrs.jpg', 2, 2, [(2, 'mlrs_fire'), (3, 'mlrs_34')], 155, {}),
+    ('bomber.jpg', 2, 2, [(0, 'bomber_n'), (2, 'bomber_fire'), (3, 'bomber_34')], 175, {}),
+    ('mortar.jpg', 2, 2, [(1, 'mortar_fire'), (2, 'mortar_nest'), (3, 'mortar_34')], 145, {}),
     ('tiles.jpg', 2, 2, [(0, 'tile_road'), (1, 'tile_grass'), (2, 'tile_edge'), (3, 'tile_dirt')], 256, {'tile': True}),
 ]
 

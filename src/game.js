@@ -7,16 +7,16 @@
   const GATE_H = 72;
   let G;
 
-  // ---------- gate kinds (snappy in Stage 1, scaling steeply with stage & volley volume) ----------
+  // ---------- gate kinds (calibrated so 0-upgrade clears negative -> neutral; Toy Box upgrades flip -> positive!) ----------
   const KINDS = {
-    shots:   { name: 'SHOTS',     per: 14,  step: 1,   cap: 2,   fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 50 },
-    rate:    { name: 'FIRE RATE', per: 3.5, step: 5,   cap: 40,  fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v) + '%', good: v => v > 0, util: v => v * 1.2 },
-    dmg:     { name: 'DAMAGE',    per: 3.5, step: 1,   cap: 40,  fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v / Math.max(1, G.st.dmg) * 100 },
-    ally:    { name: 'TEAM',      per: 15,  step: 1,   cap: 3,   fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 45 },
-    pierce:  { name: 'PIERCE',    per: 16,  step: 1,   cap: 2,   fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 30 },
-    mult:    { name: 'DAMAGE',    per: 11,  step: 0.1, cap: 1.6, mul: 1, fmt: v => '×' + v.toFixed(1), good: v => v > 1.001, util: v => (v - 1) * 100 },
-    armyAdd: { name: 'ARMY',      per: 5,   step: 10,  cap: 150, fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 2 },
-    armyMul: { name: 'ARMY',      per: 130, step: 1,   cap: 3,   mul: 1, fmt: v => '×' + v, good: v => v > 1, util: v => (v - 1) * Math.max(30, G.army) * 2 },
+    shots:   { name: 'SHOTS',     per: 19,  step: 1,   cap: 2,   fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 50 },
+    rate:    { name: 'FIRE RATE', per: 9.5, step: 5,   cap: 40,  fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v) + '%', good: v => v > 0, util: v => v * 1.2 },
+    dmg:     { name: 'DAMAGE',    per: 9.5, step: 1,   cap: 40,  fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v / Math.max(1, G.st.dmg) * 100 },
+    ally:    { name: 'TEAM',      per: 20,  step: 1,   cap: 3,   fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 45 },
+    pierce:  { name: 'PIERCE',    per: 20,  step: 1,   cap: 2,   fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 30 },
+    mult:    { name: 'DAMAGE',    per: 12,  step: 0.1, cap: 1.6, mul: 1, fmt: v => '×' + v.toFixed(1), good: v => v > 1.001, util: v => (v - 1) * 100 },
+    armyAdd: { name: 'ARMY',      per: 6.5, step: 10,  cap: 150, fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 2 },
+    armyMul: { name: 'ARMY',      per: 145, step: 1,   cap: 3,   mul: 1, fmt: v => '×' + v, good: v => v > 1, util: v => (v - 1) * Math.max(30, G.army) * 2 },
     breach:  { name: 'BREACH',    per: 99,  step: 0,   cap: 0,   fmt: () => '', good: () => false, util: () => -60 },
   };
   const START = () => ({ dmg: 12, rate: 4.5, shots: 1, pierce: 0 });
@@ -59,15 +59,15 @@
 
   // Smoother, fairer 4-stage escalation (still climbs to epic Fortress siege)
   const STAGES = [
-    { name: 'Outskirts', boss: 'BUNKER',        hp: 20000,   news: 'Grunts & runners. Shoot gates blue, bust Breach Gates, and smash the Bunker!' },
-    { name: 'Pine Road', boss: 'GUNSHIP',       hp: 230000,  news: 'NEW: heavier squads & bombing helicopters. Watch the red circles!' },
-    { name: 'Badlands',  boss: 'HEAVY TANK',    hp: 1400000, news: 'NEW: armored phalanxes, mortar teams, and APCs.' },
-    { name: 'Fortress',  boss: 'FORTRESS GATE', hp: 9500000, news: 'Shoot the RALLY crate to muster an ARMY & storm the brick Fortress!' },
+    { name: 'Outskirts', boss: 'BUNKER',        hp: 26000,   news: 'Grunts, runners & fuel carriers. Shoot gates up and smash the Bunker!' },
+    { name: 'Pine Road', boss: 'GUNSHIP',       hp: 250000,  news: 'NEW: wind-up bomb carts & bombing helicopters. Watch the red circles!' },
+    { name: 'Badlands',  boss: 'HEAVY TANK',    hp: 1500000, news: 'NEW: clay shield-bearers, mortar teams, and armored APCs.' },
+    { name: 'Fortress',  boss: 'FORTRESS GATE', hp: 9800000, news: 'Shoot the RALLY crate to muster an ARMY & storm the brick Fortress!' },
   ];
   const stageIdx = () => G.stage % 4;
   const loopMul = () => Math.pow(1.85, Math.floor(G.stage / 4));
   const diff = () => (G.stage === 0 ? G.sT * 0.48 : G.stage * 45 + G.sT * 0.9);
-  const HARD = [1.0, 1.85, 3.2, 5.2];
+  const HARD = [1.0, 2.25, 3.6, 5.6];
   const EVO_AT = [[10.5], [26.5], [42.5]];
 
   const offerItem0 = E.offerItem;
@@ -107,23 +107,25 @@
     stageIndex: () => G ? G.stage : 0,
     init() {
       H = E.H;
-      const m = E.meta, up = m.up || {};
-      const startVeh = m.kit === 'scout' ? 1 : 0;
+      const m = E.meta, up = m.up || {}, df = E.diffObj();
+      const diffIdx = Math.max(0, E.DIFFS.findIndex(x => x.k === df.k));
+      const startVeh = m.kit === 'general' ? 2 : m.kit === 'scout' ? 1 : 0;
       const startHp = VEH[startVeh].hp + (m.kit === 'infantry' ? 15 : 0);
-      const startTypes = m.kit === 'pyro' ? { rifle: 1, fire: 1 } : { rifle: 1 };
+      const startTypes = m.kit === 'general' ? { rifle: 2 } : m.kit === 'pyro' ? { rifle: 1, fire: 1 } : { rifle: 1 };
       const st = START();
       st.dmg = Math.round(st.dmg * (1 + 0.15 * (up.dmg || 0)));
       G = {
         hero: { x: W / 2, y: 0, hp: startHp, max: startHp, inv: 0, fireCd: 0, flash: 0, tilt: 0, recoil: 0, turAng: -Math.PI / 2, turRec: 0, treadT: 0 },
-        st,
-        bullets: [], enemies: [], rows: [], crates: [], orbs: [], gems: [], clouds: [], arcs: [], decals: [], props: [],
+        st, df, diffIdx,
+        bullets: [], enemies: [], rows: [], crates: [], orbs: [], gems: [], clouds: [], arcs: [], heals: [], decals: [], props: [],
+        airstrikes: [], salvos: [], supportHeli: null, battleship: null, cameo: null, homers: [],
         build: { types: startTypes, passives: {}, maxTypes: 3 },
         relics: {},
         gun: 0, veh: startVeh, team: 0, allies: [], evoI: 0, stage: 0, sT: 0, army: 0, rallied: false, rallyT: 0, armyPeak: 0,
         dots: [], coins: 0, coinsTotal: 0, marks: [], banner: 3.2, turretT: 0, cannonT: 0, shells: [], evos: 0,
         xp: 0, lvl: 1, next: 8, fusions: 0, fx: null,
-        gateT: 2.2, gateN: 0, waveT: 1.0, bruteT: 16, crateT: 13.5, bombT: 6.5, barT: 14,
-        boss: null, kills: 0, gatesTaken: 0, gateHits: 0, streak: 0,
+        gateT: 2.2, gateN: 0, waveT: 0.9, bruteT: 13, crateT: 13.5, bombT: 6.0, barT: 13, specT: 10,
+        boss: null, kills: 0, gatesTaken: 0, gateHits: 0, streak: 0, shopBuys: 2,
         charge: 35, overclock: 0, barrageCount: 0,
         shake: 0, flash: 0, flashCol: null, stripes: 0, scroll: 0, propScroll: 0, won: false, tip: 6.5,
         endless: m.mode === 'endless' && m.endlessUnlocked,
@@ -142,13 +144,17 @@
     resize() { H = E.H; },
     update, draw, bot,
     onRunEnd(win) {
-      const m = E.meta;
-      const bankGain = Math.max(0, Math.round(G.coinsTotal * (win ? 1.0 : 0.5)));
+      const m = E.meta, df = G.df || E.diffObj();
+      const bankGain = Math.max(0, Math.round(G.coinsTotal * df.coins * (win ? 1.0 : 0.5)));
       m.bank += bankGain;
       m.bestStage = Math.max(m.bestStage, Math.min(4, G.stage + (win ? 1 : 0)));
       m.bestArmy = Math.max(m.bestArmy, G.armyPeak);
       m.bestDps = Math.max(m.bestDps, Math.round(dps()));
-      if (win) { m.clears++; m.endlessUnlocked = true; }
+      if (win) {
+        m.clears++;
+        m.endlessUnlocked = true;
+        m.diffClears[df.k] = (m.diffClears[df.k] || 0) + 1;
+      }
       E.saveMeta();
       return bankGain;
     },
@@ -199,7 +205,7 @@
     }
   }
 
-  // ---------- command ability: CLAY BARRAGE ----------
+  // ---------- unlockable Command Support Strikes (Mortar, Airstrike, Battleship Battery, Allied Gunship) ----------
   function barrageBtnRect() {
     const right = E.settings.side === 'right';
     return { x: right ? W - 92 : 14, y: H - 110 - E.safeBot, w: 78, h: 78 };
@@ -207,21 +213,63 @@
   function triggerBarrage() {
     const g = G, h = g.hero;
     if (g.charge < 100 || g.won) return;
-    g.charge = 0; g.overclock = 3.2; g.barrageCount++;
-    E.sfx('barrage'); g.shake = 0.32; g.flash = 0.25; g.flashCol = 'rgba(255,214,94,1)';
-    E.pop(W / 2, H * 0.48, 'CLAY BARRAGE!', '#ffe875', 40);
-    const dmg = Math.max(gunDmg() * 9, dps() * 0.75);
+    const st = E.strikeObj();
+    g.charge = 0; g.barrageCount++;
+    E.sfx('barrage'); g.shake = 0.34; g.flash = 0.25; g.flashCol = 'rgba(255,214,94,1)';
+
     const targets = [];
     if (g.boss) targets.push({ x: g.boss.x, y: g.boss.y });
     for (const c of g.crates) if (c.y > 40 && c.y < heroY() - 50) targets.push({ x: c.x, y: c.y });
     for (const e of g.enemies) if (e.y > 40 && e.y < heroY() - 30) targets.push({ x: e.x, y: e.y });
-    for (let i = 0; i < 5; i++) {
-      const pick = targets.length ? targets[i % targets.length] : null;
-      const tx = pick ? Math.max(55, Math.min(W - 55, pick.x + E.rr(-35, 35))) : 75 + i * ((W - 150) / 4);
-      const ty = pick ? Math.max(110, Math.min(heroY() - 90, pick.y + E.rr(-25, 25))) : E.rr(150, heroY() - 140);
-      g.shells.push({ x: h.x + E.rr(-20, 20), y: heroY() - 28, tx, ty, t: -i * 0.08, life: 0.42, dmg, big: 1 });
+
+    if (st.k === 'howitzer') {
+      E.pop(W / 2, H * 0.46, 'FIELD HOWITZER!', '#d9ff9c', 36);
+      E.sfx('boom'); g.shake = 0.42;
+      g.cameo = { key: 'howitzer_fire', t: 0, life: 1.35, h: 126 };
+      const dmg = Math.max(gunDmg() * 11, dps() * 0.9);
+      for (let i = 0; i < 5; i++) {
+        const bx = 95 + i * ((W - 190) / 4);
+        g.bullets.push({ x: bx, y: H - 24, vx: 0, vy: -1080, dmg, pierce: 99, bounce: 0, hitSet: null, kind: 'rocket', arty: 1 });
+        E.puff(bx, H - 36, 14, '#efe4cc', 3);
+      }
+    } else if (st.k === 'mlrs') {
+      E.pop(W / 2, H * 0.46, 'ROCKET BATTERY!', '#ffd485', 36);
+      g.cameo = { key: 'mlrs_fire', t: 0, life: 1.5, h: 132 };
+      const dmg = Math.max(gunDmg() * 6.5, dps() * 0.55);
+      for (let i = 0; i < 10; i++) {
+        g.homers.push({ x: W / 2 + E.rr(-55, 55), y: H - 30, vx: E.rr(-180, 180), vy: -420, t: -i * 0.06, life: 2.0, dmg });
+      }
+    } else if (st.k === 'airstrike') {
+      E.pop(W / 2, H * 0.46, 'CARPET AIRSTRIKE!', '#9be0ff', 38);
+      g.airstrikes.push({ t: 0, life: 1.15, dropped: 0, dmg: Math.max(gunDmg() * 9.5, dps() * 0.85) });
+    } else if (st.k === 'battleship') {
+      E.pop(W / 2, H * 0.46, 'BATTLESHIP BATTERY!', '#ffad85', 36);
+      E.sfx('boom'); g.shake = 0.45;
+      g.battleship = { t: 0, life: 1.55 };
+      const dmg = Math.max(gunDmg() * 19, dps() * 1.45);
+      for (let i = 0; i < 3; i++) {
+        const pick = targets.length ? targets[i % targets.length] : null;
+        const tx = pick ? Math.max(70, Math.min(W - 70, pick.x + E.rr(-24, 24))) : 110 + i * 160;
+        const ty = pick ? Math.max(120, Math.min(heroY() - 100, pick.y + E.rr(-20, 20))) : 220 + i * 85;
+        g.salvos.push({ x: tx, y: ty, t: -i * 0.16, life: 0.58, r: 148, dmg });
+      }
+    } else if (st.k === 'gunship') {
+      E.pop(W / 2, H * 0.46, 'ALLIED GUNSHIP INBOUND!', '#c8ff8a', 34);
+      g.supportHeli = { x: -70, y: heroY() - 165, t: 0, life: 4.6, fireT: 0.12, rocketT: 0.65 };
+    } else {
+      // Mortar Salvo (default starter strike)
+      g.overclock = 2.4;
+      g.cameo = { key: 'mortar_fire', t: 0, life: 1.35, h: 118 };
+      E.pop(W / 2, H * 0.46, 'MORTAR SALVO!', '#ffe875', 38);
+      const dmg = Math.max(gunDmg() * 8.5, dps() * 0.72);
+      for (let i = 0; i < 4; i++) {
+        const pick = targets.length ? targets[i % targets.length] : null;
+        const tx = pick ? Math.max(55, Math.min(W - 55, pick.x + E.rr(-35, 35))) : 90 + i * 120;
+        const ty = pick ? Math.max(110, Math.min(heroY() - 90, pick.y + E.rr(-25, 25))) : E.rr(160, heroY() - 140);
+        g.shells.push({ x: h.x + E.rr(-20, 20), y: heroY() - 28, tx, ty, t: -i * 0.08, life: 0.42, dmg, big: 1 });
+      }
     }
-    g.log.push(Math.round(E.t) + 's BARRAGE');
+    g.log.push(Math.round(E.t) + 's STRIKE:' + st.k);
   }
 
   // ---------- spawning ----------
@@ -229,28 +277,29 @@
     const K = KINDS[kind]; let v;
     const tier = Math.min(4, Math.floor(n / 4) + G.stage);
     const late = G.stage >= 1;
-    if (kind === 'shots') v = E.pick(late ? [-2, -1, -1, 0] : [0, 1, -1]);
-    else if (kind === 'ally') v = E.pick(late ? [-2, -1, 0, 1] : [0, 1, 1]);
-    else if (kind === 'rate') v = E.pick(late ? [-35, -25, -15, -5, 5] : [-15, -10, 0, 10]);
-    else if (kind === 'dmg') v = E.pick(late ? [-8, -5, -3, -1] : [-3, -2, -1, 2]) * (1 + tier);
-    else if (kind === 'pierce') v = E.pick(late ? [-2, -1, 0] : [-1, 0]);
-    else if (kind === 'armyAdd') v = E.pick([-30, -20, -10, 10, 20]);
+    // Keep negative starting values shallow (1-2 steps below neutral) so unupgraded play can neutralize them,
+    // while Toy Box upgrades (Clay Wax / Boot Camp / Recruit Tent) let you flip them cleanly into positive blue!
+    if (kind === 'shots') v = E.pick(late ? [-1, -1, 0] : [-1, 0, 1]);
+    else if (kind === 'ally') v = E.pick(late ? [-1, 0, 1] : [-1, 0, 1]);
+    else if (kind === 'rate') v = E.pick(late ? [-15, -10, -5, 5] : [-10, -10, -5, 5]);
+    else if (kind === 'dmg') v = E.pick(late ? [-3, -2, -1, 1] : [-2, -2, -1, 1]) * (1 + tier);
+    else if (kind === 'pierce') v = E.pick([-1, 0]);
+    else if (kind === 'armyAdd') v = E.pick([-20, -10, 10, 20]);
     else if (kind === 'armyMul') v = E.pick([1, 1, 2]);
-    else v = E.pick(late ? [0.5, 0.6, 0.7, 0.8] : [0.7, 0.8, 0.9, 1.1]);
+    else v = E.pick(late ? [0.8, 0.8, 0.9, 1.0] : [0.8, 0.9, 1.0, 1.1]);
     const step = kind === 'dmg' ? K.step * (1 + tier) : K.step;
     const cap = kind === 'dmg' ? 10 * (1 + tier) : K.cap;
-    // Snappy & crackable in Stage 1, then ramps steeply with stage, volley volume, and fire rate in Stages 2-4!
     const vol = Math.max(1, G.st.shots + G.allies.length * TEAM[G.team].shots * 0.7 + (G.army > 0 ? Math.min(24, G.army / 6) * 0.75 : 0));
     const rateFac = Math.max(1, rateNow() / 5.5);
-    const stageScale = 1 + G.stage * 0.95 + Math.pow(G.stage, 2) * 0.45;
-    const per = Math.max(1, Math.round(K.per * (1 + n * 0.28) * stageScale * (0.65 + 0.35 * Math.sqrt(vol)) * Math.pow(rateFac, 0.45)));
+    const stageScale = (1 + G.stage * 0.9 + Math.pow(G.stage, 2) * 0.42) * (G.df ? G.df.gate : 1);
+    const per = Math.max(1, Math.round(K.per * (1 + n * 0.24) * stageScale * (0.65 + 0.35 * Math.sqrt(vol)) * Math.pow(rateFac, 0.45)));
     return { kind, v, step, cap, per, hits: 0, bump: 0, flipped: 0 };
   }
   function breachOpt(heavy) {
-    // Stage 1 is briskly breakable while dodging (~1.05s / 1.75s DPS); Stages 2-4 ramp steeply!
-    const stAdd = Math.min(1.25, G.stage * 0.38);
-    const floorHp = (G.stage === 0 ? 55 : 95) * hpMul(diff()) * HARD[stageIdx()];
-    const baseHp = Math.max(floorHp, dps() * ((heavy ? 1.75 : 1.05) + stAdd));
+    // Tougher early Breach/Vault gates so Boot Camp & Recruit Tent upgrades make a real difference!
+    const stAdd = Math.min(1.25, G.stage * 0.35 + (G.diffIdx || 0) * 0.16);
+    const floorHp = (G.stage === 0 ? (heavy ? 125 : 78) : (heavy ? 150 : 105)) * hpMul(diff()) * HARD[stageIdx()] * (G.df ? G.df.hp : 1);
+    const baseHp = Math.max(floorHp, dps() * ((heavy ? 2.05 : 1.35) + stAdd));
     const hp = Math.round(baseHp);
     const dmg = heavy ? 34 : 24;
     const bonus = heavy ? E.pick([
@@ -286,17 +335,81 @@
     if (n >= 3 && !G.rallied && !slide && E.rnd() < 0.2) { if (E.rnd() < .5) row.L = null; else row.R = null; }
     G.rows.push(row);
   }
-  function spawnEnemy(kind, x, y) {
-    const m = hpMul(diff()), st = stageIdx();
+  function spawnEnemy(kind, x, y, extra) {
+    const m = hpMul(diff()) * (G.df ? G.df.hp : 1), st = stageIdx();
+    const turbo = !!(extra && extra.turbo);
     const d = {
-      grunt:  { r: 17, hp: 16,  sp: 40,  dmg: 15, col: '#d84540' },
-      runner: { r: 13, hp: 9,   sp: 135, dmg: 10, col: '#e87838' },
-      brute:  { r: 30, hp: 150, sp: 18,  dmg: 32, col: '#a32c35' },
-      heli:   { r: 24, hp: 85,  sp: 0,   dmg: 0,  col: '#b8363a' },
-      mortar: { r: 18, hp: 58,  sp: 0,   dmg: 15, col: '#c04434' },
-      apc:    { r: 30, hp: 210, sp: 22,  dmg: 32, col: '#962832' },
+      grunt:    { r: 17, hp: 22,  sp: 42,  dmg: 16, col: '#d84540' },
+      runner:   { r: 13, hp: 13,  sp: 138, dmg: 11, col: '#e87838' },
+      brute:    { r: 30, hp: 195, sp: 19,  dmg: 34, col: '#a32c35' },
+      heli:     { r: 24, hp: 100, sp: 0,   dmg: 0,  col: '#b8363a' },
+      mortar:   { r: 18, hp: 68,  sp: 0,   dmg: 16, col: '#c04434' },
+      apc:      { r: 30, hp: 245, sp: 23,  dmg: 34, col: '#962832' },
+      // v5 Progressive Reveal Matte-Clay Enemies:
+      fuel:     { r: 19, hp: 30,  sp: 35,  dmg: 16, col: '#e85d38' },
+      bombcart: { r: 20, hp: turbo ? 56 : 38, sp: turbo ? 188 : 148, dmg: turbo ? 34 : 26, col: '#d99828' },
+      shield:   { r: 23, hp: 78,  sp: 27,  dmg: 24, col: '#7a8a5e' },
+      para:     { r: 17, hp: 26,  sp: 42,  dmg: 15, col: '#d6a45c' },
+      sniper:   { r: 18, hp: 56,  sp: 0,   dmg: 24, col: '#e03c52' },
+      medic:    { r: 24, hp: 110, sp: 24,  dmg: 16, col: '#5aa864' },
+      commando: { r: 19, hp: 92,  sp: 54,  dmg: 22, col: '#8c2230' },
+      sapper:   { r: 21, hp: 98,  sp: 34,  dmg: 20, col: '#a87d48' },
     }[kind];
-    G.enemies.push({ kind, x, y, r: d.r, hp: d.hp * m * HARD[st], max: d.hp * m * HARD[st], sp: d.sp, dmg: d.dmg * (G.stage ? 1 + G.stage * 0.52 : 0.7), col: d.col, hitT: 0, vx: kind === 'heli' ? (x < W / 2 ? 90 : -90) : 0, fireT: E.rr(1, 2) });
+    if (!d) return;
+    E.discoverFoe(kind);
+    const maxHp = d.hp * m * HARD[st];
+    G.enemies.push({
+      kind, x, y, r: d.r, hp: maxHp, max: maxHp, sp: d.sp,
+      dmg: d.dmg * (G.stage ? 1 + G.stage * 0.48 : 0.72),
+      col: d.col, hitT: 0,
+      vx: kind === 'heli' ? (x < W / 2 ? 90 : -90) : kind === 'commando' ? (x < W / 2 ? 95 : -95) : 0,
+      fireT: kind === 'sniper' ? 1.4 : kind === 'medic' ? 2.4 : kind === 'commando' ? 1.5 : E.rr(1, 2),
+      shieldHp: kind === 'shield' ? maxHp * 0.9 : 0, shieldMax: kind === 'shield' ? maxHp * 0.9 : 0,
+      z: kind === 'para' ? 135 : 0,
+      turbo,
+      aimT: 0, aimX: x,
+      plantT: 0, planted: false,
+    });
+  }
+  function spawnSpecialThreat() {
+    // Progressive enemy reveal pool gated by stage + difficulty tier (and deep Endless stages!)
+    const st = G.stage, di = G.diffIdx || 0;
+    const pool = [];
+    if (st >= 0 && G.sT >= 18) pool.push('fuel');                       // Recruit S1+
+    if (st >= 1 || di >= 1) pool.push('bombcart');                      // Recruit S2+ / Veteran+
+    if (st >= 2 || di >= 2) pool.push('shield');                        // Recruit S3+ / Commander+
+    if (st >= 3 || (di >= 1 && st >= 1)) pool.push('para');             // Recruit S4+ / Veteran S2+
+    if (di >= 1 || st >= 4) pool.push('sniper');                        // Veteran+ / Endless S5+
+    if ((di >= 1 && st >= 1) || st >= 4) pool.push('medic');            // Veteran S2+ / Endless S5+
+    if (di >= 3 || st >= 6) pool.push('commando');                      // Toy General / Endless S7+
+    if ((di >= 3 && st >= 1) || st >= 7) pool.push('sapper');           // Toy General S2+ / Endless S8+
+    if (!pool.length) return;
+    const pick = E.pick(pool);
+    if (pick === 'para') {
+      const cnt = st >= 3 || di >= 2 ? 3 : 2;
+      for (let i = 0; i < cnt; i++) spawnEnemy('para', E.rr(105, W - 105), E.rr(150, 320));
+    } else if (pick === 'bombcart') {
+      const turbo = di >= 2 || st >= 4;
+      spawnEnemy('bombcart', Math.max(95, Math.min(W - 95, G.hero.x + E.rr(-80, 80))), -30, { turbo });
+      if (turbo && E.rnd() < 0.45) spawnEnemy('bombcart', E.rr(110, W - 110), -68, { turbo });
+    } else if (pick === 'shield') {
+      const cx = E.rr(140, W - 140);
+      spawnEnemy('shield', cx, -30);
+      if (di >= 2 || st >= 3) {
+        spawnEnemy('shield', Math.max(95, Math.min(W - 95, cx + 52)), -30);
+        spawnEnemy(di >= 2 ? 'sniper' : 'grunt', cx + 26, -78);
+      }
+    } else if (pick === 'sniper') {
+      spawnEnemy('sniper', E.rr(95, W - 95), -26);
+    } else if (pick === 'medic') {
+      spawnEnemy('medic', E.rr(125, W - 125), -36);
+    } else if (pick === 'fuel') {
+      const cx = E.rr(130, W - 130);
+      spawnEnemy('fuel', cx, -32);
+      spawnEnemy('grunt', cx - 34, -54); spawnEnemy('grunt', cx + 34, -54);
+    } else {
+      spawnEnemy(pick, E.rr(110, W - 110), -30);
+    }
   }
   function spawnWave() {
     const t = diff(), st = G.stage, k = stageIdx(), pat = E.rnd();
@@ -439,7 +552,7 @@
     G.crates.push({ x: oppX, y: -40, w: 64, h: 52, hp, max: hp, reward: r, hitT: 0 });
   }
   function spawnBoss() {
-    const k = stageIdx(), S = STAGES[k], hp = Math.round(S.hp * loopMul());
+    const k = stageIdx(), S = STAGES[k], hp = Math.round(S.hp * loopMul() * (G.df ? G.df.hp : 1));
     const dims = [[250, 100], [200, 84], [190, 126], [W - 26, 134]][k];
     const towers = FIXED[k] ? [
       { ox: k === 3 ? -(dims[0] / 2 - 38) : -88, oy: k === 3 ? -8 : 8, r: k === 3 ? 34 : 26, hp: Math.round(hp * 0.22), max: Math.round(hp * 0.22), hitT: 0, dead: false },
@@ -472,27 +585,27 @@
       E.endRun(true, 'The Fortress Gate has fallen');
       return;
     }
+    g.shopBuys = 2;
     openShop(shopOffers());
   }
   function shopOffers() {
     const g = G, pool = [
-      { label: '+2 TEAM', sub: 'Two squadmates join', cost: 15, ok: () => g.allies.length < capT() && !g.rallied, buy: () => { addAlly(); addAlly(); } },
-      { label: '+25 ARMY', sub: 'Reinforce your clay army', cost: 18, ok: () => g.rallied, buy: () => { g.army = Math.min(MAX_ARMY, g.army + 25); } },
-      { label: 'Field repair', sub: 'Restore 60% HP & heal the team', cost: 12, ok: () => g.hero.hp < g.hero.max, buy: () => { g.hero.hp = Math.min(g.hero.max, g.hero.hp + g.hero.max * .6); for (const a of g.allies) a.hp = a.max; } },
-      { label: '+1 SHOT', sub: 'One more bullet per volley', cost: 24, ok: () => g.st.shots < capS(), buy: () => { g.st.shots = Math.min(capS(), g.st.shots + 1); } },
-      { label: '+30% FIRE RATE', sub: 'Up to your gun ceiling', cost: 18, ok: () => g.st.rate < capR(), buy: () => { g.st.rate = Math.min(capR(), g.st.rate * 1.3); } },
-      { label: '+30% DAMAGE', sub: 'Up to your gun ceiling', cost: 18, ok: () => g.st.dmg < capD(), buy: () => { g.st.dmg = Math.min(capD(), g.st.dmg * 1.3); } },
-      { label: 'Evolve gun now', sub: 'Raises gun ceiling + Clay Surge', cost: 40, ok: () => g.gun < 4, buy: () => evolve('gun') },
-      { label: 'Evolve ride now', sub: 'Raises shots & team ceiling + HP', cost: 40, ok: () => g.veh < 4, buy: () => evolve('veh') },
-      { label: 'Evolve team now', sub: 'Tougher squad with more shots', cost: 36, ok: () => g.team < 4 && g.allies.length > 0, buy: () => evolve('team') },
+      { label: '+2 TEAM', sub: 'Two squadmates join', cost: 24, ok: () => g.allies.length < capT() && !g.rallied, buy: () => { addAlly(); addAlly(); } },
+      { label: '+25 ARMY', sub: 'Reinforce your clay army', cost: 26, ok: () => g.rallied, buy: () => { g.army = Math.min(MAX_ARMY, g.army + 25); } },
+      { label: 'Field repair', sub: 'Restore 60% HP & heal the team', cost: 18, ok: () => g.hero.hp < g.hero.max, buy: () => { g.hero.hp = Math.min(g.hero.max, g.hero.hp + g.hero.max * .6); for (const a of g.allies) a.hp = a.max; } },
+      { label: '+1 SHOT', sub: 'One more bullet per volley', cost: 36, ok: () => g.st.shots < capS(), buy: () => { g.st.shots = Math.min(capS(), g.st.shots + 1); } },
+      { label: '+30% FIRE RATE', sub: 'Up to your gun ceiling', cost: 28, ok: () => g.st.rate < capR(), buy: () => { g.st.rate = Math.min(capR(), g.st.rate * 1.3); } },
+      { label: '+30% DAMAGE', sub: 'Up to your gun ceiling', cost: 28, ok: () => g.st.dmg < capD(), buy: () => { g.st.dmg = Math.min(capD(), g.st.dmg * 1.3); } },
+      { label: 'Evolve gun now', sub: 'Raises gun ceiling + Clay Surge', cost: 56, ok: () => g.gun < 4, buy: () => evolve('gun') },
+      { label: 'Evolve ride now', sub: 'Raises shots & team ceiling + HP', cost: 56, ok: () => g.veh < 4, buy: () => evolve('veh') },
+      { label: 'Evolve team now', sub: 'Tougher squad with more shots', cost: 50, ok: () => g.team < 4 && g.allies.length > 0, buy: () => evolve('team') },
     ].filter(o => o.ok());
-    for (const o of pool) o.cost = Math.round(o.cost * (1 + Math.min(4, g.stage) * 0.42));
+    for (const o of pool) o.cost = Math.round(o.cost * (1 + Math.min(4, g.stage) * 0.45));
     const out = [];
-    // Include 1 unowned Rare Relic if available
     const relPool = RELICS.filter(r => !g.relics[r.k]);
     if (relPool.length) {
       const r = E.pick(relPool);
-      out.push({ label: r.label, sub: r.sub, cost: Math.round(r.cost * (1 + Math.min(3, g.stage) * 0.3)), col: r.col, buy: () => { g.relics[r.k] = true; } });
+      out.push({ label: r.label, sub: r.sub, cost: Math.round((r.cost + 14) * (1 + Math.min(3, g.stage) * 0.32)), col: r.col, buy: () => { g.relics[r.k] = true; } });
     }
     while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(E.rnd() * pool.length), 1)[0]);
     return out;
@@ -500,21 +613,21 @@
   function openShop(offers) {
     const g = G, nextIdx = (g.stage + 1) % 4, next = STAGES[nextIdx];
     if (E.test.autopick) {
-      for (const o of offers.slice().sort((a, b) => b.cost - a.cost)) if (g.coins >= o.cost) { g.coins -= o.cost; o.buy(); g.log.push('shop ' + o.label); }
+      for (const o of offers.slice().sort((a, b) => b.cost - a.cost)) if (g.shopBuys > 0 && g.coins >= o.cost) { g.coins -= o.cost; g.shopBuys--; o.buy(); g.log.push('shop ' + o.label); }
       nextStage(); return;
     }
-    const rerollCost = 8;
+    const rerollCost = 12, capped = g.shopBuys <= 0;
     const items = offers.map((o, i) => ({
       label: o.label + '   ● ' + o.cost,
-      sub: g.coins >= o.cost ? o.sub : 'Need ' + (o.cost - g.coins) + ' more coins',
-      col: o.col || (g.coins >= o.cost ? '#e5b43c' : '#9c927d'),
-      disabled: g.coins < o.cost,
-      act: () => { g.coins -= o.cost; o.buy(); E.sfx('gateGood'); offers.splice(i, 1); openShop(offers); },
+      sub: capped ? 'Supply limit reached (2/2 bought)' : g.coins >= o.cost ? o.sub : 'Need ' + (o.cost - g.coins) + ' more coins',
+      col: capped ? '#9c927d' : (o.col || (g.coins >= o.cost ? '#e5b43c' : '#9c927d')),
+      disabled: capped || g.coins < o.cost,
+      act: () => { g.coins -= o.cost; g.shopBuys--; o.buy(); E.sfx('gateGood'); offers.splice(i, 1); openShop(offers); },
     }));
     items.push({
       label: 'Reroll crates   ● ' + rerollCost,
-      sub: g.coins >= rerollCost ? 'Fresh offers & relics' : 'Need ' + (rerollCost - g.coins) + ' more coins',
-      col: '#7898b8', disabled: g.coins < rerollCost,
+      sub: capped ? 'Supply limit reached' : g.coins >= rerollCost ? 'Fresh offers & relics' : 'Need ' + (rerollCost - g.coins) + ' more coins',
+      col: capped ? '#9c927d' : '#7898b8', disabled: capped || g.coins < rerollCost,
       act: () => { g.coins -= rerollCost; E.sfx('flip'); openShop(shopOffers()); },
     });
     items.push({
@@ -525,7 +638,7 @@
     const starTxt = g.starsEarned ? ' · ' + '★'.repeat(g.starsEarned) + '☆'.repeat(3 - g.starsEarned) : '';
     E.openMenu({
       title: 'SUPPLY STOP',
-      sub: 'Coins: ' + g.coins + starTxt + ' · Next: ' + next.name,
+      sub: 'Coins: ' + g.coins + ' · Picks left: ' + g.shopBuys + '/2' + starTxt,
       confirmTouch: true, confirmLabel: 'TAP AGAIN TO BUY', itemH: 72, gap: 10,
       items,
     });
@@ -534,7 +647,9 @@
     const g = G; g.stage++; g.sT = 0; g.evoI = 0; g.won = false; g.boss = null; g.endT = 0; g.scr = SCROLL; g.starsEarned = 0;
     g.winT = 0; g.winBoomT = 0; g.winStarShown = 0; g.winName = ''; g.winBonus = 0;
     g.rows.length = 0; g.enemies.length = 0; g.crates.length = 0; g.orbs.length = 0; g.marks.length = 0; g.shells.length = 0; g.bullets.length = 0; g.decals.length = 0;
-    g.rallyT = 0; g.gateT = 2.2; g.waveT = 1.1; g.bruteT = 13; g.crateT = 16; g.bombT = 5.5; g.heliT = 6; g.mortarT = 8; g.barT = 7; g.banner = 3.2;
+    g.airstrikes.length = 0; g.salvos.length = 0; g.supportHeli = null; g.battleship = null; g.cameo = null; g.homers.length = 0;
+    // Snappier Stage 2+ opening pressure so Pine Road hits the ground running!
+    g.rallyT = 0; g.gateT = 2.0; g.waveT = 0.6; g.bruteT = 7.5; g.crateT = 15; g.bombT = 4.2; g.heliT = 3.5; g.mortarT = 5.5; g.barT = 6.5; g.specT = 4.0; g.banner = 3.0;
     seedProps();
   }
 
@@ -569,6 +684,10 @@
     for (let i = g.arcs.length - 1; i >= 0; i--) {
       g.arcs[i].t -= dt;
       if (g.arcs[i].t <= 0) g.arcs.splice(i, 1);
+    }
+    for (let i = g.heals.length - 1; i >= 0; i--) {
+      g.heals[i].t -= dt;
+      if (g.heals[i].t <= 0) g.heals.splice(i, 1);
     }
 
     // command ability hotkey
@@ -657,6 +776,78 @@
       for (const c of g.crates) if (Math.hypot(c.x - sh.tx, c.y - sh.ty) < rad + c.w * .4) { c.hp -= sh.dmg * 0.7; c.hitT = .1; }
       if (g.boss && Math.abs(g.boss.x - sh.tx) < g.boss.w / 2 + rad * .5 && Math.abs(g.boss.y - sh.ty) < g.boss.h / 2 + rad * .7) { g.boss.hp -= sh.dmg; g.boss.hitT = .09; }
     }
+    // Carpet Airstrike bomber sweeps diagonally dropping 7 carpet bombs
+    for (let i = g.airstrikes.length - 1; i >= 0; i--) {
+      const as = g.airstrikes[i]; as.t += dt;
+      const f = as.t / as.life;
+      const bx = -60 + (W + 120) * f, by = H * 0.72 - H * 0.62 * f;
+      const want = Math.min(7, Math.floor(f * 8));
+      while (as.dropped < want) {
+        as.dropped++;
+        const dx = Math.max(55, Math.min(W - 55, bx + E.rr(-24, 24))), dy = Math.max(95, Math.min(heroY() - 60, by + E.rr(-18, 18)));
+        addDecal('crater', dx, dy, 26);
+        E.burst(dx, dy, '#e87a38', 14); E.puff(dx, dy, 20, '#f0e2c8', 5); E.sfx('boom'); g.shake = Math.max(g.shake, 0.28);
+        for (const e of g.enemies) if (Math.hypot(e.x - dx, e.y - dy) < 115 + e.r) { e.hp -= as.dmg; e.hitT = 0.1; }
+        for (const c of g.crates) if (Math.hypot(c.x - dx, c.y - dy) < 115) { c.hp -= as.dmg * 0.75; c.hitT = 0.1; }
+        if (g.boss && Math.hypot(g.boss.x - dx, g.boss.y - dy) < 140 + g.boss.w * 0.35) { g.boss.hp -= as.dmg * 0.85; g.boss.hitT = 0.08; }
+      }
+      if (as.t >= as.life) g.airstrikes.splice(i, 1);
+    }
+    // Bottom-edge firing support unit cameo (Mortar, Howitzer, MLRS)
+    if (g.cameo) { g.cameo.t += dt; if (g.cameo.t >= g.cameo.life) g.cameo = null; }
+    // MLRS homing clay rockets curving smoothly onto enemies & bosses!
+    for (let i = g.homers.length - 1; i >= 0; i--) {
+      const hr = g.homers[i]; hr.t += dt; if (hr.t < 0) continue;
+      const tgt = g.boss || g.enemies.filter(e => e.hp > 0 && e.y > 0).sort((a, b) => Math.hypot(a.x - hr.x, a.y - hr.y) - Math.hypot(b.x - hr.x, b.y - hr.y))[0];
+      if (tgt) {
+        const dx = tgt.x - hr.x, dy = tgt.y - hr.y, d = Math.hypot(dx, dy) || 1;
+        hr.vx += (dx / d * 760 - hr.vx) * Math.min(1, dt * 8);
+        hr.vy += (dy / d * 760 - hr.vy) * Math.min(1, dt * 8);
+      }
+      hr.x += hr.vx * dt; hr.y += hr.vy * dt;
+      if (E.rnd() < 0.45) E.puff(hr.x, hr.y, 5, '#efe4cc', 1);
+      let boom = hr.t >= hr.life || hr.y < -20;
+      if (tgt && Math.hypot(tgt.x - hr.x, tgt.y - hr.y) < (tgt.r || tgt.w * 0.35) + 18) boom = true;
+      if (boom) {
+        g.homers.splice(i, 1);
+        addDecal('crater', hr.x, hr.y, 16);
+        E.burst(hr.x, hr.y, '#e87a38', 10); E.puff(hr.x, hr.y, 14, '#efe4cc', 3); E.sfx('boom');
+        for (const e of g.enemies) if (Math.hypot(e.x - hr.x, e.y - hr.y) < 76 + e.r) { e.hp -= hr.dmg; e.hitT = 0.1; }
+        if (g.boss && Math.hypot(g.boss.x - hr.x, g.boss.y - hr.y) < 90 + g.boss.w * 0.35) { g.boss.hp -= hr.dmg; g.boss.hitT = 0.08; }
+      }
+    }
+    // Battleship broadside cameo timer
+    if (g.battleship) { g.battleship.t += dt; if (g.battleship.t >= g.battleship.life) g.battleship = null; }
+    // Battleship Battery naval broadside salvos (massive delayed shockwave blasts!)
+    for (let i = g.salvos.length - 1; i >= 0; i--) {
+      const sv = g.salvos[i]; sv.t += dt; if (sv.t < sv.life) continue;
+      g.salvos.splice(i, 1);
+      addDecal('crater', sv.x, sv.y, 38);
+      E.burst(sv.x, sv.y, '#ff9838', 26); E.puff(sv.x, sv.y, 32, '#f5ebd6', 9);
+      E.sfx('boom'); g.shake = 0.55; E.triggerHitstop(0.035);
+      for (const e of g.enemies) if (Math.hypot(e.x - sv.x, e.y - sv.y) < sv.r + e.r) { e.hp -= sv.dmg; e.hitT = 0.14; }
+      for (const c of g.crates) if (Math.hypot(c.x - sv.x, c.y - sv.y) < sv.r) { c.hp -= sv.dmg * 0.8; c.hitT = 0.12; }
+      if (g.boss && Math.abs(g.boss.x - sv.x) < g.boss.w / 2 + sv.r * 0.65 && Math.abs(g.boss.y - sv.y) < g.boss.h / 2 + sv.r * 0.65) { g.boss.hp -= sv.dmg; g.boss.hitT = 0.12; }
+    }
+    // Allied Gunship sweeping overhead firing twin cannons + rockets!
+    if (g.supportHeli) {
+      const sh = g.supportHeli; sh.t += dt;
+      if (sh.t < 0.6) sh.x += (W * 0.28 - sh.x) * Math.min(1, dt * 6);
+      else if (sh.t > sh.life - 0.6) sh.x += 480 * dt;
+      else sh.x = W / 2 + Math.sin((sh.t - 0.6) * 2.4) * (W * 0.34);
+      sh.y = heroY() - 165 + Math.sin(sh.t * 4) * 8;
+      if ((sh.fireT -= dt) <= 0 && sh.t < sh.life - 0.4) {
+        sh.fireT = 0.11;
+        for (const ox of [-22, 22]) g.bullets.push({ x: sh.x + ox, y: sh.y - 18, vx: 0, vy: -960, dmg: gunDmg() * 0.9, pierce: 1, bounce: 0, hitSet: null, kind: 'mini' });
+        E.sfx('shoot');
+      }
+      if ((sh.rocketT -= dt) <= 0 && sh.t < sh.life - 0.5) {
+        sh.rocketT = 0.72;
+        const tgt = g.boss || g.enemies.filter(e => e.y < sh.y && e.y > 0).sort((a, b) => b.max - a.max)[0];
+        if (tgt) { g.shells.push({ x: sh.x, y: sh.y - 20, tx: tgt.x, ty: tgt.y, t: 0, life: 0.36, dmg: gunDmg() * 5.5 }); E.sfx('flip'); }
+      }
+      if (sh.t >= sh.life) g.supportHeli = null;
+    }
 
     // spawns
     if (!g.boss) {
@@ -673,9 +864,14 @@
       if ((g.gateT -= dt) <= 0 && st < MARCH - 6) { spawnRow(); g.gateT = 6; }
       if ((g.waveT -= dt) <= 0) {
         spawnWave();
-        const minW = Math.max(0.62, 1.25 - g.stage * 0.2);
-        const baseW = Math.max(minW, (1.95 - g.stage * 0.26) - st * 0.011);
+        const dWave = g.df ? g.df.wave : 1;
+        const minW = Math.max(0.55, (1.15 - g.stage * 0.18) * dWave);
+        const baseW = Math.max(minW, ((1.75 - g.stage * 0.24) - st * 0.011) * dWave);
         g.waveT = baseW;
+      }
+      if (st < MARCH - 4 && ((g.specT = (g.specT === undefined ? 10 : g.specT) - dt) <= 0)) {
+        spawnSpecialThreat();
+        g.specT = Math.max(4.2, (9.8 - g.stage * 1.1 - (g.diffIdx || 0) * 1.1) * (g.df ? g.df.wave : 1));
       }
       if ((diff() > 8 || g.stage >= 1) && (g.bruteT -= dt) <= 0) {
         const cnt = g.stage >= 2 && E.rnd() < 0.45 ? 2 : 1;
@@ -789,13 +985,25 @@
           g.bullets.splice(i, 1); E.sfx('hit'); continue;
         }
       }
-      // enemies
+      // enemies (Clay Shield-Bearer frontal deflection + Paratrooper mid-air vulnerability!)
       for (const e of g.enemies) {
         if (e.hp <= 0) continue;
-        const dx = b.x - e.x, dy = b.y - e.y;
+        const ey = e.y - (e.z || 0);
+        const dx = b.x - e.x, dy = b.y - ey;
         if (dx * dx + dy * dy < (e.r + 6) * (e.r + 6)) {
           if (b.hitSet && b.hitSet.includes(e)) continue;
-          e.hp -= b.dmg; e.hitT = .09; E.sfx('hit'); applyFx(e, b, F);
+          let dealt = b.dmg;
+          if (e.kind === 'para' && e.z > 6) dealt *= 1.5; // crisp bonus for shooting paratroopers mid-air!
+          if (e.kind === 'shield' && e.shieldHp > 0) {
+            const bypass = b.pierce > 0 || b.kind === 'rocket' || b.kind === 'plasma' || F.boom || F.chain > 0;
+            if (!bypass) {
+              e.shieldHp -= dealt; dealt *= 0.3;
+              if (e.shieldHp <= 0) {
+                e.shieldHp = 0; E.sfx('boom'); E.popPiece(e.x, e.y, 'brick', '#7a8a5e'); E.pop(e.x, e.y - 24, 'SHIELD CRACKED!', '#ffe875', 16);
+              }
+            }
+          }
+          e.hp -= dealt; e.hitT = .09; E.sfx('hit'); applyFx(e, b, F);
           if (g.relics.knock && e.kind !== 'heli') e.y -= 7;
           if (b.pierce > 0) {
             b.pierce--; (b.hitSet || (b.hitSet = [])).push(e);
@@ -820,13 +1028,23 @@
       if (e.slowT > 0) e.slowT -= dt;
       if (e.hp <= 0) {
         g.kills++;
-        const big = e.kind === 'brute' || e.kind === 'apc' || e.kind === 'heli';
+        const big = e.kind === 'brute' || e.kind === 'apc' || e.kind === 'heli' || e.kind === 'medic' || e.kind === 'shield';
         g.charge = Math.min(100, g.charge + (big ? 11 : 3.5));
         E.burst(e.x, e.y, e.col, big ? 14 : 6);
         if (big) { E.puff(e.x, e.y, 16, '#efe4cc', 4); E.popPiece(e.x, e.y, 'helmet', e.col); }
         else if (E.rnd() < 0.35) E.popPiece(e.x, e.y, 'helmet', e.col);
         if (e.kind !== 'heli' && E.rnd() < 0.55) addDecal('splat', e.x, e.y, big ? 13 : 8, e.col);
-        E.sfx('kill');
+        // Fuel Carrier & Bomb Cart chain-blast nearby clay enemies!
+        if (e.kind === 'fuel' || e.kind === 'bombcart') {
+          const rad = e.kind === 'fuel' ? 112 : (e.turbo ? 95 : 75);
+          const blast = Math.max(gunDmg() * 4, e.max * 0.9);
+          addDecal('crater', e.x, e.y, 24);
+          E.puff(e.x, e.y, 22, '#f5d288', 6); E.burst(e.x, e.y, '#e86832', 16); E.sfx('boom');
+          E.pop(e.x, e.y - 24, e.kind === 'fuel' ? 'CHAIN BLAST!' : 'DEFUSED!', '#ffe875', 20);
+          for (const o of g.enemies) if (o !== e && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) < rad + o.r) { o.hp -= blast; o.hitT = .12; }
+        } else {
+          E.sfx('kill');
+        }
         dropGems(e.x, e.y, big ? 5 : 1);
         const coinDrop = big ? Math.round(2 * streakCoinMul) : (E.rnd() < 0.16 * streakCoinMul ? 1 : 0);
         if (coinDrop > 0) dropCoins(e.x, e.y, coinDrop);
@@ -840,14 +1058,76 @@
         if (e.hitT > 0) e.hitT -= dt; if (e.y > hy - 60) e.y = hy - 60;
         continue;
       }
-      if (e.kind === 'mortar') {
+      if (e.kind === 'para' && e.z > 0) {
+        e.z = Math.max(0, e.z - 54 * dt);
+        e.x += Math.sin(E.t * 3 + e.y) * 18 * dt;
+        e.y += SCR * 0.25 * dt;
+        if (e.hitT > 0) e.hitT -= dt;
+        continue;
+      }
+      if (e.kind === 'sniper') {
+        if (e.y < 155) e.y += 95 * dt;
+        else {
+          if (e.aimT > 0) {
+            e.aimT -= dt;
+            if (e.aimT <= 0) {
+              const dx = e.aimX - e.x, dy = hy - e.y, d = Math.hypot(dx, dy) || 1;
+              g.orbs.push({ x: e.x, y: e.y + 12, vx: dx / d * 520, vy: dy / d * 520, fast: 1 });
+              E.sfx('bump'); e.fireT = 2.6;
+            }
+          } else if ((e.fireT -= dt) <= 0) {
+            e.aimT = 1.35; e.aimX = h.x; E.sfx('move');
+          }
+        }
+        if (e.hitT > 0) e.hitT -= dt;
+        continue;
+      }
+      if (e.kind === 'medic') {
+        e.y += (SCR * 0.42 + e.sp * slow) * dt;
+        if (e.y > 60 && e.y < hy - 80 && (e.fireT -= dt) <= 0) {
+          e.fireT = 2.8;
+          let healed = 0;
+          for (const o of g.enemies) {
+            if (o !== e && o.hp > 0 && o.hp < o.max && Math.hypot(o.x - e.x, o.y - e.y) < 190 && healed < 4) {
+              o.hp = Math.min(o.max, o.hp + o.max * 0.14);
+              g.heals.push({ x1: e.x, y1: e.y, x2: o.x, y2: o.y, t: 0.45 });
+              healed++;
+            }
+          }
+          if (healed) E.puff(e.x, e.y, 14, '#a8f0a8', 3);
+        }
+      } else if (e.kind === 'sapper') {
+        if (!e.planted && e.y >= 220) {
+          e.plantT += dt;
+          if (e.plantT >= 1.65) {
+            e.planted = true;
+            const bHp = 58 * hpMul(diff()) * (G.df ? G.df.hp : 1);
+            G.crates.push({ x: e.x < W / 2 ? W / 4 : W * 0.75, y: e.y + 24, w: W / 2 - 34, h: 48, hp: bHp, max: bHp, bar: 1, hitT: 0, reward: { label: 'BARRICADE', apply: () => {} } });
+            E.puff(e.x, e.y + 20, 16, '#dfd0b0', 4); E.sfx('bump');
+          }
+        } else {
+          e.y += (SCR * 0.45 + e.sp * slow) * dt;
+        }
+      } else if (e.kind === 'commando') {
+        e.y += (SCR * 0.42 + e.sp * slow) * dt;
+        e.x += e.vx * slow * dt; if (e.x < 75 || e.x > W - 75) e.vx = -e.vx;
+        if (e.y > 70 && e.y < hy - 110 && (e.fireT -= dt) <= 0) {
+          e.fireT = 1.85;
+          const dx = h.x - e.x, dy = hy - e.y, d = Math.hypot(dx, dy) || 1;
+          for (const off of [-0.1, 0.1]) {
+            const a = Math.atan2(dy, dx) + off;
+            g.orbs.push({ x: e.x, y: e.y + 10, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235 });
+          }
+        }
+      } else if (e.kind === 'mortar') {
         e.y += SCR * dt;
         if (e.y > 80 && e.y < hy - 80 && (e.fireT -= dt) <= 0) { e.fireT = 2.6; mark(h.x + E.rr(-40, 40), 1.3, 52, 20, e.x, e.y); E.sfx('flip'); }
       } else {
         e.y += (SCR * 0.5 + e.sp * slow) * dt;
       }
       if (e.kind === 'runner' && e.y < hy - 50) e.x += Math.sign(h.x - e.x) * Math.min(Math.abs(h.x - e.x), 115 * dt);
-      else if (e.kind === 'grunt' && e.y > 40 && e.y < hy - 70) e.x += Math.sign(h.x - e.x) * Math.min(Math.abs(h.x - e.x), 24 * dt);
+      else if (e.kind === 'bombcart' && e.y < hy - 35) e.x += Math.sign(h.x - e.x) * Math.min(Math.abs(h.x - e.x), 68 * dt);
+      else if ((e.kind === 'grunt' || e.kind === 'para') && e.y > 40 && e.y < hy - 70) e.x += Math.sign(h.x - e.x) * Math.min(Math.abs(h.x - e.x), 24 * dt);
       // Brutes & occasional frontline grunts fire aimed clay shots to keep the player moving!
       if ((e.kind === 'brute' || (e.kind === 'grunt' && g.sT > 10)) && e.y > 65 && e.y < hy - 140 && (e.fireT -= dt) <= 0) {
         e.fireT = e.kind === 'brute' ? 2.4 : 3.8;
@@ -952,7 +1232,7 @@
       for (const tw of bs.towers) if (tw.hitT > 0) tw.hitT -= dt;
       bs.y += (bs.ty - bs.y) * Math.min(1, dt * 2);
       bs.turAng = Math.atan2(hy - bs.y, h.x - bs.x);
-      const angry = bs.hp < bs.max / 2;
+      const angry = bs.hp < bs.max * (g.df ? g.df.angry : 0.5);
       for (let i = 0; i < 3; i++) if (bs.slitT[i] > 0) bs.slitT[i] -= dt;
       const prevX = bs.x;
       if (FIXED[bs.kind]) bs.x = W / 2;
@@ -1018,7 +1298,7 @@
         awardStageStars();
         g.winT = 0; g.winBoomT = 0; g.winStarShown = 0;
         g.winName = ['BUNKER DESTROYED!', 'GUNSHIP SHOT DOWN!', 'HEAVY TANK WRECKED!', 'FORTRESS BREACHED!'][bs.kind];
-        g.winBonus = 18 + g.starsEarned * 6;
+        g.winBonus = 12 + g.starsEarned * 4;
         g.endT = 2.85;
         E.triggerHitstop(0.06);
         g.shake = 0.72; g.flash = 0.45; g.flashCol = 'rgba(255,226,120,1)';
@@ -1434,7 +1714,18 @@
     if (sprOk(soldier) && (!ride || sprOk(ride))) {
       drawClayGunOverlay(ctx, gun, veh);
       if (veh === 1) spr(ctx, 'bike_n', 0, -2, 66);
-      else if (veh === 2) { spr(ctx, 'jeep_n', 0, 0, 80); spr(ctx, soldier, 0, 6, 33); }
+      else if (veh === 2) {
+        spr(ctx, 'jeep_n', 0, 0, 80);
+        // Sculpted matte-clay driver in the left driver's seat gripping the steering wheel!
+        ctx.fillStyle = '#5c7538'; E.roundRect(-17, -6, 15, 11, 5); ctx.fill(); // shoulders
+        ctx.strokeStyle = '#6c8744'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-14, -4); ctx.lineTo(-14, -12); ctx.moveTo(-5, -4); ctx.lineTo(-6, -12); ctx.stroke(); // arms on wheel
+        ctx.fillStyle = '#4b632c'; ctx.beginPath(); ctx.arc(-10, -2, 8, 0, 7); ctx.fill();
+        ctx.fillStyle = '#7ea34c'; ctx.beginPath(); ctx.arc(-10.5, -3, 6.5, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(255,250,232,.36)'; ctx.beginPath(); ctx.arc(-12.5, -5, 2.4, 0, 7); ctx.fill();
+        // Gunner riding in the right passenger seat
+        spr(ctx, soldier, 9, 4, 32);
+      }
       else if (veh === 3 && sprOk('tank_hull') && sprOk('tank_turret')) {
         spr(ctx, 'tank_hull', 0, 0, 90);
         // Rotating clay turret pivoting cleanly on the hull turret ring!
@@ -1873,22 +2164,119 @@
         if (rj) {
           const hh = 78, ww = hh * rj.width / rj.height;
           ctx.drawImage(rj, -ww / 2, -hh / 2, ww, hh);
+          // Red clay driver in the south-facing jeep's driver seat!
+          ctx.fillStyle = '#8c2620'; ctx.beginPath(); ctx.arc(9, -1, 7.5, 0, 7); ctx.fill();
+          ctx.fillStyle = '#d64c40'; ctx.beginPath(); ctx.arc(8.5, -2, 6, 0, 7); ctx.fill();
+          ctx.fillStyle = 'rgba(255,235,220,.32)'; ctx.beginPath(); ctx.arc(6.5, -3.5, 2.2, 0, 7); ctx.fill();
         } else {
           E.clayRect(-24, -26, 48, 52, 10, e.col, '#641c20', null, false);
         }
         E.textOutline(Math.ceil(e.hp) + '', 0, -44, 14, '#fff6e0', '#4a1b14');
       } else if (e.kind === 'mortar') {
-        clayShadow(ctx, 0, 12, 24, 10, false);
+        clayShadow(ctx, 0, 14, 26, 12, false);
         ctx.scale(sq, 2 - sq);
-        // Sculpted clay sandbag ring + stubby clay mortar tube
-        for (let a = 0; a < 6; a++) {
-          const ang = a * Math.PI / 3;
-          E.clayRect(Math.cos(ang) * 14 - 8, Math.sin(ang) * 10 - 5, 16, 10, 5, '#d6be90', '#968055', null, false);
+        const rm = redTint('mortar_nest');
+        if (rm) {
+          const hh = 72, ww = hh * rm.width / rm.height;
+          ctx.drawImage(rm, -ww / 2, -hh / 2, ww, hh);
+        } else {
+          for (let a = 0; a < 6; a++) {
+            const ang = a * Math.PI / 3;
+            E.clayRect(Math.cos(ang) * 14 - 8, Math.sin(ang) * 10 - 5, 16, 10, 5, '#d6be90', '#968055', null, false);
+          }
+          ctx.fillStyle = '#c84238'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.fill();
         }
-        ctx.fillStyle = '#c84238'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.fill();
-        ctx.fillStyle = '#3f3b36'; E.roundRect(-5, -20, 10, 20, 4); ctx.fill();
-        ctx.fillStyle = '#24211e'; ctx.beginPath(); ctx.arc(0, -19, 4, 0, 7); ctx.fill();
-        E.textOutline(Math.ceil(e.hp) + '', 0, -32, 12, '#fff6e0', '#4a1b14');
+        E.textOutline(Math.ceil(e.hp) + '', 0, -40, 12, '#fff6e0', '#4a1b14');
+      } else if (e.kind === 'fuel') {
+        clayShadow(ctx, 0, 14, 18, 8, false);
+        ctx.scale(sq, 2 - sq);
+        if (sprOk('grunt_0')) spr(ctx, 'grunt_' + (Math.floor(E.t * 6 + e.x) & 3), -4, 0, 62);
+        // Bright matte-clay explosive oil drum on shoulder
+        E.clayRect(6, -18, 18, 26, 6, '#e0422e', '#8c2216', 'rgba(255,220,190,.42)', false);
+        ctx.fillStyle = '#ffd84d'; ctx.fillRect(7, -8, 16, 6);
+        E.text('!', 15, -5, 10, '#6e1e10', 'center', 900);
+      } else if (e.kind === 'bombcart') {
+        clayShadow(ctx, 0, 12, 22, 10, false);
+        ctx.scale(sq, 2 - sq);
+        // Rolling wooden clay wheels + chassis
+        ctx.fillStyle = '#3d342b'; for (const [wx, wy] of [[-18, -10], [12, -10], [-18, 6], [12, 6]]) E.roundRect(wx, wy, 6, 11, 2); ctx.fill();
+        E.clayRect(-15, -14, 30, 30, 8, e.turbo ? '#b83e2e' : '#a87d4b', '#5e4020', 'rgba(255,245,220,.3)', false);
+        // Round matte-clay bomb + flashing fuse + spinning brass wind-up key!
+        const flashRed = e.y > hy - 180 && Math.floor(E.t * 14) % 2;
+        ctx.fillStyle = flashRed ? '#ff5038' : '#322f2c'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(255,248,230,.32)'; ctx.beginPath(); ctx.arc(-3, -3, 3.5, 0, 7); ctx.fill();
+        const kSpin = Math.sin(E.t * (e.turbo ? 24 : 14));
+        ctx.fillStyle = '#e8b838'; E.roundRect(-10 * Math.abs(kSpin) - 2, -22, 20 * Math.abs(kSpin) + 4, 7, 3); ctx.fill();
+        ctx.fillStyle = '#ffe875'; ctx.beginPath(); ctx.arc(7, -11, 3.5 + Math.sin(E.t * 30), 0, 7); ctx.fill();
+        E.textOutline(Math.ceil(e.hp) + '', 0, -30, 12, '#ffe875', '#4a1b10');
+      } else if (e.kind === 'shield') {
+        clayShadow(ctx, 0, 16, 24, 10, false);
+        ctx.scale(sq, 2 - sq);
+        if (sprOk('grunt_0')) spr(ctx, 'grunt_' + (Math.floor(E.t * 5 + e.x) & 3), 0, -4, 70);
+        if (e.shieldHp > 0) {
+          // Curved matte-clay tower shield in front of the soldier
+          E.clayRect(-24, 4, 48, 17, 8, '#7a8a5e', '#495437', 'rgba(245,250,232,.35)', false);
+          ctx.fillStyle = '#474f38'; for (const rx of [-16, 0, 16]) { ctx.beginPath(); ctx.arc(rx, 12, 2.3, 0, 7); ctx.fill(); }
+          ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(-20, 23, 40, 4);
+          ctx.fillStyle = '#9be0ff'; ctx.fillRect(-20, 23, 40 * Math.max(0, e.shieldHp / e.shieldMax), 4);
+        }
+        E.textOutline(Math.ceil(e.hp) + '', 0, -40, 13, '#fff6e0', '#3a2814');
+      } else if (e.kind === 'para') {
+        const z = e.z || 0;
+        const shSc = Math.max(0.45, 1 - z / 220);
+        ctx.fillStyle = 'rgba(48,30,14,' + (0.24 * shSc) + ')';
+        ctx.beginPath(); ctx.ellipse(4, 14, 18 * shSc, 8 * shSc, 0, 0, 7); ctx.fill();
+        ctx.translate(0, -z);
+        ctx.scale(sq, 2 - sq);
+        if (z > 4) {
+          // Puffy cream matte-clay parachute + rigging strings
+          ctx.strokeStyle = 'rgba(85,68,46,.7)'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(-16, -24); ctx.lineTo(-4, -2); ctx.moveTo(16, -24); ctx.lineTo(4, -2); ctx.moveTo(0, -26); ctx.lineTo(0, -2); ctx.stroke();
+          ctx.fillStyle = '#f2e6ce'; ctx.beginPath(); ctx.arc(0, -24, 22, Math.PI, 0); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#d95440'; ctx.beginPath(); ctx.arc(0, -24, 22, Math.PI * 1.32, Math.PI * 1.68); ctx.lineTo(0, -24); ctx.closePath(); ctx.fill();
+        }
+        if (sprOk('grunt_0')) spr(ctx, 'grunt_' + (Math.floor(E.t * 6 + e.x) & 3), 0, 0, 58);
+      } else if (e.kind === 'sniper') {
+        // Dotted red laser targeting beam before firing!
+        if (e.aimT > 0) {
+          const blink = e.aimT < 0.38 && Math.floor(E.t * 22) % 2;
+          ctx.strokeStyle = blink ? '#fff5d6' : 'rgba(232,48,68,.85)';
+          ctx.lineWidth = e.aimT < 0.38 ? 4 : 2.5;
+          ctx.setLineDash([10, 7]);
+          ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(e.aimX - e.x, hy - e.y); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        clayShadow(ctx, 0, 14, 18, 8, false);
+        ctx.scale(sq, 2 - sq);
+        if (sprOk('grunt_0')) spr(ctx, 'grunt_0', 0, 0, 62);
+        // Red matte-clay beret & sniper barrel
+        ctx.fillStyle = '#a81e30'; ctx.beginPath(); ctx.arc(0, -16, 10, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#383430'; E.roundRect(-2.5, 4, 5, 24, 2); ctx.fill();
+        E.textOutline(Math.ceil(e.hp) + '', 0, -36, 12, '#ffd4dc', '#52101a');
+      } else if (e.kind === 'medic') {
+        clayShadow(ctx, 0, 18, 26, 11, false);
+        ctx.scale(sq, 2 - sq);
+        E.clayRect(-22, -26, 44, 52, 12, '#f2e8d4', '#b8ab92', 'rgba(255,253,245,.5)', false);
+        ctx.fillStyle = '#3b3732'; for (const [wx, wy] of [[-26, -18], [20, -18], [-26, 8], [20, 8]]) E.roundRect(wx, wy, 6, 14, 2); ctx.fill();
+        ctx.fillStyle = '#d8453a'; ctx.fillRect(-10, -4, 20, 8); ctx.fillRect(-4, -10, 8, 20);
+        E.textOutline(Math.ceil(e.hp) + '', 0, -38, 13, '#d4ffd6', '#1e4a22');
+      } else if (e.kind === 'commando') {
+        clayShadow(ctx, 0, 15, 20, 9, false);
+        ctx.scale(sq, 2 - sq);
+        if (sprOk('grunt_0')) spr(ctx, 'grunt_' + (Math.floor(E.t * 10 + e.x) & 3), 0, 0, 72);
+        ctx.fillStyle = '#6e1624'; ctx.beginPath(); ctx.ellipse(0, -20, 13, 6, -0.2, 0, 7); ctx.fill();
+        ctx.fillStyle = '#ffe159'; ctx.beginPath(); ctx.arc(4, -20, 2.5, 0, 7); ctx.fill();
+        E.textOutline(Math.ceil(e.hp) + '', 0, -40, 13, '#ffd9a8', '#4a1414');
+      } else if (e.kind === 'sapper') {
+        clayShadow(ctx, 0, 15, 22, 9, false);
+        ctx.scale(sq, 2 - sq);
+        if (sprOk('brute_0')) spr(ctx, 'brute_' + (Math.floor(E.t * 6 + e.x) & 3), 0, 0, 74);
+        E.clayRect(-16, 4, 32, 12, 6, '#d6be90', '#968055', null, false);
+        if (!e.planted && e.plantT > 0) {
+          ctx.strokeStyle = '#ffe875'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(0, 0, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (e.plantT / 1.65)); ctx.stroke();
+        }
+        E.textOutline(Math.ceil(e.hp) + '', 0, -40, 13, '#ffe8ba', '#4a3214');
       } else if ((e.kind === 'grunt' || e.kind === 'runner' || e.kind === 'brute') && sprOk('grunt_0') && sprOk('brute_0')) {
         const br = e.kind === 'brute', run = e.kind === 'runner';
         const hh = br ? e.r * 3.4 : run ? e.r * 3.8 : e.r * 4.1;
@@ -1927,6 +2315,12 @@
       const mx = (a.x1 + a.x2) / 2 + E.rr(-14, 14), my = (a.y1 + a.y2) / 2 + E.rr(-14, 14);
       ctx.beginPath(); ctx.moveTo(a.x1, a.y1); ctx.lineTo(mx, my); ctx.lineTo(a.x2, a.y2); ctx.stroke();
       ctx.strokeStyle = '#fffef0'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    for (const hl of g.heals) {
+      ctx.globalAlpha = Math.min(1, hl.t * 2.5);
+      ctx.strokeStyle = '#75db78'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(hl.x1, hl.y1); ctx.lineTo(hl.x2, hl.y2); ctx.stroke();
+      ctx.globalAlpha = 1;
     }
 
     // 8. Pickups (coins & cropped gem sprite without stray corner artifact)
@@ -1998,6 +2392,75 @@
       ctx.fillStyle = '#4a3520'; ctx.beginPath(); ctx.arc(sx, sy, sh.big ? 10 : 8, 0, 7); ctx.fill();
       ctx.fillStyle = '#f2a83b'; ctx.beginPath(); ctx.arc(sx - 2, sy - 2, sh.big ? 6 : 5, 0, 7); ctx.fill();
     }
+    // Bottom-edge firing support unit cameo (Mortar crew, Field Howitzer, MLRS Rocket Truck)
+    if (g.cameo && sprOk(g.cameo.key)) {
+      const cm = g.cameo, p = cm.t / cm.life;
+      const slide = p < 0.18 ? p / 0.18 : p > 0.78 ? (1 - p) / 0.22 : 1;
+      const cy = H + 40 - slide * 108;
+      ctx.save(); ctx.globalAlpha = Math.min(1, slide * 1.4);
+      clayShadow(ctx, W / 2, cy + 28, 42, 14, false);
+      spr(ctx, cm.key, W / 2, cy, cm.h);
+      ctx.restore();
+    }
+    // MLRS homing clay rockets
+    for (const hr of g.homers) {
+      if (hr.t < 0) continue;
+      ctx.save(); ctx.translate(hr.x, hr.y); ctx.rotate(Math.atan2(hr.vy, hr.vx) + Math.PI / 2);
+      ctx.fillStyle = '#5e6b46'; E.roundRect(-4.5, -11, 9, 20, 4); ctx.fill();
+      ctx.fillStyle = '#e05038'; ctx.beginPath(); ctx.arc(0, -10, 4.5, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffe875'; ctx.beginPath(); ctx.arc(0, 10, 4, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+    // Battleship Battery broadside cameo along the left shoreline when firing!
+    if (g.battleship && sprOk('ship_fire')) {
+      const b = g.battleship, p = b.t / b.life;
+      const slide = p < 0.2 ? p / 0.2 : p > 0.78 ? (1 - p) / 0.22 : 1;
+      const sx = -44 + slide * 86, sy = heroY() - 110 - p * 40;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, slide * 1.4);
+      ctx.fillStyle = 'rgba(65,148,205,.38)';
+      ctx.beginPath(); ctx.ellipse(sx - 6, sy + 8, 56, 128, 0, 0, 7); ctx.fill();
+      spr(ctx, 'ship_fire', sx, sy, 210);
+      ctx.restore();
+    }
+    // Battleship Battery giant naval target reticles + incoming colossal shells
+    for (const sv of g.salvos) {
+      if (sv.t < 0) continue;
+      const f = sv.t / sv.life;
+      ctx.strokeStyle = '#ff9838'; ctx.lineWidth = 4; ctx.setLineDash([12, 8]);
+      ctx.beginPath(); ctx.arc(sv.x, sv.y, sv.r * 0.68, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(240,120,40,' + (0.14 + f * 0.24) + ')';
+      ctx.beginPath(); ctx.arc(sv.x, sv.y, sv.r * 0.68 * f, 0, 7); ctx.fill();
+      const sy = sv.y - (1 - f) * 340;
+      ctx.fillStyle = '#38322c'; ctx.beginPath(); ctx.ellipse(sv.x, sy, 10, 18, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffdf59'; ctx.beginPath(); ctx.arc(sv.x, sy - 14, 6, 0, 7); ctx.fill();
+    }
+    // Carpet Airstrike real matte-clay B-17 Heavy Bomber (bomber_fire) roaring diagonally across the road!
+    for (const as of g.airstrikes) {
+      const f = as.t / as.life, bx = -75 + (W + 150) * f, by = H * 0.74 - H * 0.64 * f;
+      const ang = Math.atan2(-H * 0.64, W + 150) + Math.PI / 2;
+      ctx.save(); ctx.translate(bx + 28, by + 68); ctx.rotate(ang);
+      ctx.fillStyle = 'rgba(42,27,12,.18)';
+      ctx.beginPath(); ctx.ellipse(0, 0, 16, 46, 0, 0, 7); ctx.ellipse(0, -6, 66, 16, 0, 0, 7); ctx.fill();
+      ctx.restore();
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(ang);
+      if (sprOk('bomber_fire')) {
+        spr(ctx, 'bomber_fire', 0, 0, 152);
+      } else {
+        E.clayRect(-56, -14, 112, 26, 10, '#6b8540', '#485c29', 'rgba(255,252,240,.32)', false);
+        E.clayRect(-12, -36, 24, 74, 12, '#7a964b', '#4d632c', 'rgba(255,252,240,.35)', false);
+      }
+      ctx.restore();
+    }
+    // Allied Gunship sweeping overhead
+    if (g.supportHeli) {
+      const sh = g.supportHeli;
+      clayShadow(ctx, sh.x, sh.y, 44, 18, true);
+      ctx.save(); ctx.translate(sh.x, sh.y);
+      if (sprOk('heli_n')) spr(ctx, 'heli_n', 0, 0, 96);
+      rotorBlur(ctx, 50, false);
+      ctx.restore();
+    }
     if (h.flash > 0) {
       ctx.fillStyle = '#fff5b8'; ctx.beginPath(); ctx.arc(h.x + (g.veh === 3 ? 6 : 0), hy - 22 - GUNS[g.gun].len * 0.65, 8, 0, 7); ctx.fill();
     }
@@ -2060,7 +2523,7 @@
     ctx.fillStyle = '#c4b392'; E.roundRect(left + 10, top + 34, bw - 20, 12, 5); ctx.fill();
     if (bs) { ctx.fillStyle = '#cf483a'; E.roundRect(left + 10, top + 34, (bw - 20) * Math.max(0, bs.hp / bs.max), 12, 5); ctx.fill(); }
     else { ctx.fillStyle = '#d88c3a'; E.roundRect(left + 10, top + 34, (bw - 20) * Math.min(1, g.sT / MARCH), 12, 5); ctx.fill(); }
-    E.text('S' + (g.stage + 1) + ' ' + STAGES[stageIdx()].name, left + 14, top + 40, 10, '#fffdf5', 'left', 900);
+    E.text('S' + (g.stage + 1) + ' ' + STAGES[stageIdx()].name + ' · ' + (g.df ? g.df.badge : '★'), left + 14, top + 40, 10, '#fffdf5', 'left', 900);
     E.text(bs ? bs.name : 'BOSS ' + Math.max(0, Math.ceil(MARCH - g.sT)) + 's', left + bw - 14, top + 40, 10, '#4a2c14', 'right', 900);
 
     // 4 compact clay stat chips
@@ -2094,17 +2557,16 @@
       bx += 76;
     }
 
-    // Tactile Clay Barrage command ability thumb button
-    const br = barrageBtnRect(), ready = g.charge >= 100;
+    // Tactile Command Strike thumb button (label matches equipped Toy Box strike!)
+    const br = barrageBtnRect(), ready = g.charge >= 100, st = E.strikeObj();
     E.buttons.push({ id: 'barrage', ...br, onUp: triggerBarrage });
     const pulse = ready ? 1 + Math.sin(E.t * 9) * 0.05 : 1;
     ctx.save(); ctx.translate(br.x + br.w / 2, br.y + br.h / 2); ctx.scale(pulse, pulse);
     E.clayRect(-br.w / 2, -br.h / 2, br.w, br.h, 22, ready ? '#e8a832' : 'rgba(232,218,190,.82)', ready ? '#9c6812' : '#b29d78', 'rgba(255,252,240,.45)');
-    // radial charge ring
-    ctx.strokeStyle = ready ? '#fff9d6' : '#c95c3c'; ctx.lineWidth = 5;
+    ctx.strokeStyle = ready ? '#fff9d6' : st.col; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.arc(0, 0, br.w * .38, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, g.charge / 100)); ctx.stroke();
     E.text(ready ? 'FIRE!' : Math.round(g.charge) + '%', 0, -5, ready ? 17 : 15, ready ? '#3d2404' : '#4a3824', 'center', 900);
-    E.text('BARRAGE', 0, 14, 10, ready ? '#593408' : '#756044', 'center', 900);
+    E.text(st.btn, 0, 14, 9.5, ready ? '#593408' : '#756044', 'center', 900);
     ctx.restore();
   }
 
