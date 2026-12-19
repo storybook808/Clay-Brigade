@@ -6,7 +6,7 @@ A toy-army gate shooter. Your soldier fires on their own; you move around the ro
 
 **[Play it in your browser](https://storybook808.github.io/Clay-Brigade/)** (GitHub Pages).
 
-This is the **2D edition**: a single `index.html` drawn on a canvas with no frameworks. It plays with touch, keyboard, mouse or a game controller, is made portrait-first for iPad and phones, and installs to a Home Screen to run offline. A matte clay 3D mode is planned. The soldiers, jeep and helicopters use clay-style sprites; the other art is still placeholder shapes.
+This is the **2D edition**: a single `index.html` drawn on a canvas with no frameworks. It plays with touch, keyboard, mouse or a game controller, is made portrait-first for iPad and phones, and installs to a Home Screen to run offline. A matte clay 3D mode is planned. Soldiers, enemies, vehicles, gates, crates, pickups and the road use clay-style sprites. Bosses, mortars, APCs and barricades are still placeholder shapes.
 
 ## Features
 
@@ -58,7 +58,7 @@ index.html              the whole web game (built from src/)
 src/                    template.html, sprites.js (generated), core.js (engine, input, menus), game.js (the game)
 build.py                stitches src/ into index.html
 tools/cut_sprites.py    cuts sprite sheets into art/sprites/ and src/sprites.js
-art/sprites/            cut sprite PNGs at full size
+art/sprites/            cut sprite PNGs (up to 512 px)
 manifest.webmanifest    PWA manifest
 sw.js                   offline service worker (bump CACHE on every release)
 icon-*.png, apple-touch-icon.png

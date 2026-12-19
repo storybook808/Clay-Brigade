@@ -1,6 +1,6 @@
 // Cache-first service worker so Clay Brigade works offline once installed.
 // GitHub Pages shares one origin across a user's sites, so only this game's own caches are ever deleted.
-const CACHE = 'claybrigade-v2';
+const CACHE = 'claybrigade-v3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
