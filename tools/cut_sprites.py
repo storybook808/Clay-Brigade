@@ -37,6 +37,15 @@ SHEETS = [
     ('enemy_heli.png', 2, 2, [(0, 'eheli_body'), (1, 'eheli_rotor')], 130, {}),
     ('barricades.png', 2, 2, [(0, 'barr_0'), (1, 'barr_1'), (3, 'sandwall')], 90, {}),
     ('soldier_guns_red.png', 2, 2, [(0, 'rmini'), (1, 'rplasma'), (2, 'rrocket')], 110, {}),
+    # batch 4 (Dec 19): enemies with walk frames, hero guns seen from behind
+    ('enemy_bombcart.jpg', 2, 2, [(0, 'cart_0'), (1, 'cart_1'), (2, 'cart_turbo')], 90, {}),
+    ('enemy_fuel.jpg', 2, 2, [(i, 'fuel_%d' % i) for i in range(4)], 100, {}),
+    ('enemy_para.jpg', 2, 2, [(0, 'para_chute'), (1, 'para_fold'), (2, 'para_land'), (3, 'para_walk')], 110, {}),
+    ('enemy_runner.jpg', 2, 2, [(i, 'runner_%d' % i) for i in range(4)], 100, {}),
+    ('enemy_shield.jpg', 2, 2, [(i, 'shield_%d' % i) for i in range(4)], 100, {}),
+    ('hero_minigun.jpg', 2, 2, [(i, 'mini_%d' % i) for i in range(4)], 110, {}),
+    ('hero_plasma.jpg', 2, 2, [(i, 'plasma_%d' % i) for i in range(4)], 110, {}),
+    ('hero_rockets.jpg', 2, 2, [(i, 'rocket_%d' % i) for i in range(4)], 110, {}),
     ('tiles.jpg', 2, 2, [(0, 'tile_road'), (1, 'tile_grass'), (2, 'tile_edge'), (3, 'tile_dirt')], 256, {'tile': True}),
 ]
 

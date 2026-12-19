@@ -78,7 +78,7 @@ const E = (() => {
     { name: 'Heavy Tank',    stage: 'Stage 3 · Badlands',  col: '#962832', tip: 'Thick armour and a turret that tracks you. Keep strafing and save your Command Strike for it.' },
     { name: 'Fortress Gate', stage: 'Stage 4 · Fortress',  col: '#a8503a', tip: 'Shoot the RALLY crate to raise your army, break the towers, then storm the gate.' },
   ];
-  E.FOE_ICON = { grunt: 'grunt_0', brute: 'brute_0', apc: 'apc_0', heli: 'eheli_body', commando: 'rmini', sniper: 'rplasma' };
+  E.FOE_ICON = { grunt: 'grunt_0', brute: 'brute_0', apc: 'apc_0', heli: 'eheli_body', commando: 'rmini', sniper: 'rplasma', runner: 'runner_0', fuel: 'fuel_0', bombcart: 'cart_0', shield: 'shield_0', para: 'para_chute' };
   E.BOSS_ICON = ['bunker_0', 'gunship_0', 'htank_0', 'fort_0'];
   let newThreat = null;
   E.discoverFoe = kind => {

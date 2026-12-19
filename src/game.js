@@ -1097,11 +1097,13 @@
       }
       if (e.kind === 'para' && e.z > 0) {
         e.z = Math.max(0, e.z - 54 * dt);
+        if (e.z === 0) e.landT = 0.7;
         e.x += Math.sin(E.t * 3 + e.y) * 18 * dt;
         e.y += SCR * 0.25 * dt;
         if (e.hitT > 0) e.hitT -= dt;
         continue;
       }
+      if (e.landT > 0) e.landT -= dt;
       if (e.kind === 'sniper') {
         if (e.y < 155) e.y += 95 * dt;
         else {
@@ -1750,10 +1752,13 @@
     ctx.translate(0, bob + recoil * 3);
     ctx.rotate(tilt + waddle);
 
-    const soldier = (gun === 0 ? 'pistol_' : 'smg_') + (Math.floor(E.t * 8) & 3);
+    const fr8 = Math.floor(E.t * 8) & 3;
+    let soldier = ['pistol_', 'smg_', 'mini_', 'plasma_', 'rocket_'][Math.min(4, gun)] + fr8;
+    const gunSpr = gun >= 2 && sprOk(soldier);
+    if (!sprOk(soldier)) soldier = (gun === 0 ? 'pistol_' : 'smg_') + fr8;
     const ride = ['', 'bike_n', 'jeep_n', 'tank_hull', 'heli_n'][veh];
     if (sprOk(soldier) && (!ride || sprOk(ride))) {
-      drawClayGunOverlay(ctx, gun, veh);
+      if (!gunSpr) drawClayGunOverlay(ctx, gun, veh);
       if (veh === 1) spr(ctx, 'bike_n', 0, -2, 66);
       else if (veh === 2) {
         spr(ctx, 'jeep_n', 0, 0, 80);
@@ -1783,7 +1788,7 @@
         ctx.beginPath(); ctx.ellipse(-5, 36, 3, 10 + Math.sin(E.t * 42) * 2.5, 0, 0, 7); ctx.fill();
         ctx.save(); ctx.translate(0, -31); rotorBlur(ctx, 48, false); ctx.restore();
       } else {
-        spr(ctx, soldier, 0, -4, 54);
+        spr(ctx, soldier, 0, gunSpr ? -6 : -4, gunSpr ? 60 : 54);
       }
       ctx.restore(); return;
     }
@@ -2298,30 +2303,44 @@
       } else if (e.kind === 'fuel') {
         clayShadow(ctx, 0, 14, 18, 8, false);
         ctx.scale(sq, 2 - sq);
-        if (sprOk('grunt_0')) spr(ctx, 'grunt_' + (Math.floor(E.t * 6 + e.x) & 3), -4, 0, 62);
-        // Bright matte-clay explosive oil drum on shoulder
-        E.clayRect(6, -18, 18, 26, 6, '#e0422e', '#8c2216', 'rgba(255,220,190,.42)', false);
-        ctx.fillStyle = '#ffd84d'; ctx.fillRect(7, -8, 16, 6);
-        E.text('!', 15, -5, 10, '#6e1e10', 'center', 900);
+        if (sprOk('fuel_0')) spr(ctx, 'fuel_' + (Math.floor(E.t * 6 + e.x * .01) & 3), 0, -2, 66);
+        else {
+          if (sprOk('grunt_0')) spr(ctx, 'grunt_' + (Math.floor(E.t * 6 + e.x) & 3), -4, 0, 62);
+          E.clayRect(6, -18, 18, 26, 6, '#e0422e', '#8c2216', 'rgba(255,220,190,.42)', false);
+          ctx.fillStyle = '#ffd84d'; ctx.fillRect(7, -8, 16, 6);
+        }
       } else if (e.kind === 'bombcart') {
         clayShadow(ctx, 0, 12, 22, 10, false);
         ctx.scale(sq, 2 - sq);
-        // Rolling wooden clay wheels + chassis
-        ctx.fillStyle = '#3d342b'; for (const [wx, wy] of [[-18, -10], [12, -10], [-18, 6], [12, 6]]) E.roundRect(wx, wy, 6, 11, 2); ctx.fill();
-        E.clayRect(-15, -14, 30, 30, 8, e.turbo ? '#b83e2e' : '#a87d4b', '#5e4020', 'rgba(255,245,220,.3)', false);
-        // Round matte-clay bomb + flashing fuse + spinning brass wind-up key!
         const flashRed = e.y > hy - 180 && Math.floor(E.t * 14) % 2;
-        ctx.fillStyle = flashRed ? '#ff5038' : '#322f2c'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.fill();
-        ctx.fillStyle = 'rgba(255,248,230,.32)'; ctx.beginPath(); ctx.arc(-3, -3, 3.5, 0, 7); ctx.fill();
-        const kSpin = Math.sin(E.t * (e.turbo ? 24 : 14));
-        ctx.fillStyle = '#e8b838'; E.roundRect(-10 * Math.abs(kSpin) - 2, -22, 20 * Math.abs(kSpin) + 4, 7, 3); ctx.fill();
-        ctx.fillStyle = '#ffe875'; ctx.beginPath(); ctx.arc(7, -11, 3.5 + Math.sin(E.t * 30), 0, 7); ctx.fill();
+        if (sprOk('cart_0')) {
+          const ck = e.turbo && sprOk('cart_turbo') ? 'cart_turbo' : 'cart_' + (Math.floor(E.t * (e.turbo ? 10 : 6)) & 1);
+          spr(ctx, ck, 0, 0, e.turbo ? 56 : 50);
+          if (flashRed) { // fuse warning: red glow pulse over the bomb
+            ctx.fillStyle = 'rgba(255,70,40,.38)'; ctx.beginPath(); ctx.arc(0, 0, e.turbo ? 22 : 18, 0, 7); ctx.fill();
+          }
+        } else {
+          // Rolling wooden clay wheels + chassis
+          ctx.fillStyle = '#3d342b'; for (const [wx, wy] of [[-18, -10], [12, -10], [-18, 6], [12, 6]]) E.roundRect(wx, wy, 6, 11, 2); ctx.fill();
+          E.clayRect(-15, -14, 30, 30, 8, e.turbo ? '#b83e2e' : '#a87d4b', '#5e4020', 'rgba(255,245,220,.3)', false);
+          // Round matte-clay bomb + flashing fuse + spinning brass wind-up key!
+          ctx.fillStyle = flashRed ? '#ff5038' : '#322f2c'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.fill();
+          ctx.fillStyle = 'rgba(255,248,230,.32)'; ctx.beginPath(); ctx.arc(-3, -3, 3.5, 0, 7); ctx.fill();
+          const kSpin = Math.sin(E.t * (e.turbo ? 24 : 14));
+          ctx.fillStyle = '#e8b838'; E.roundRect(-10 * Math.abs(kSpin) - 2, -22, 20 * Math.abs(kSpin) + 4, 7, 3); ctx.fill();
+          ctx.fillStyle = '#ffe875'; ctx.beginPath(); ctx.arc(7, -11, 3.5 + Math.sin(E.t * 30), 0, 7); ctx.fill();
+        }
         E.textOutline(Math.ceil(e.hp) + '', 0, -30, 12, '#ffe875', '#4a1b10');
       } else if (e.kind === 'shield') {
         clayShadow(ctx, 0, 16, 24, 10, false);
         ctx.scale(sq, 2 - sq);
-        if (sprOk('grunt_0')) spr(ctx, 'grunt_' + (Math.floor(E.t * 5 + e.x) & 3), 0, -4, 70);
-        if (e.shieldHp > 0) {
+        const shSpr = sprOk('shield_0');
+        if (shSpr) spr(ctx, 'shield_' + (Math.floor(E.t * 5 + e.x * .01) & 3), 0, -4, 72);
+        else if (sprOk('grunt_0')) spr(ctx, 'grunt_' + (Math.floor(E.t * 5 + e.x) & 3), 0, -4, 70);
+        if (e.shieldHp > 0 && shSpr) {
+          ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(-20, 30, 40, 4);
+          ctx.fillStyle = '#9be0ff'; ctx.fillRect(-20, 30, 40 * Math.max(0, e.shieldHp / e.shieldMax), 4);
+        } else if (e.shieldHp > 0) {
           // Curved matte-clay tower shield in front of the soldier
           E.clayRect(-24, 4, 48, 17, 8, '#7a8a5e', '#495437', 'rgba(245,250,232,.35)', false);
           ctx.fillStyle = '#474f38'; for (const rx of [-16, 0, 16]) { ctx.beginPath(); ctx.arc(rx, 12, 2.3, 0, 7); ctx.fill(); }
@@ -2336,14 +2355,19 @@
         ctx.beginPath(); ctx.ellipse(4, 14, 18 * shSc, 8 * shSc, 0, 0, 7); ctx.fill();
         ctx.translate(0, -z);
         ctx.scale(sq, 2 - sq);
-        if (z > 4) {
-          // Puffy cream matte-clay parachute + rigging strings
-          ctx.strokeStyle = 'rgba(85,68,46,.7)'; ctx.lineWidth = 1.6;
-          ctx.beginPath(); ctx.moveTo(-16, -24); ctx.lineTo(-4, -2); ctx.moveTo(16, -24); ctx.lineTo(4, -2); ctx.moveTo(0, -26); ctx.lineTo(0, -2); ctx.stroke();
-          ctx.fillStyle = '#f2e6ce'; ctx.beginPath(); ctx.arc(0, -24, 22, Math.PI, 0); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = '#d95440'; ctx.beginPath(); ctx.arc(0, -24, 22, Math.PI * 1.32, Math.PI * 1.68); ctx.lineTo(0, -24); ctx.closePath(); ctx.fill();
+        if (sprOk('para_chute')) {
+          const pk = z > 30 ? 'para_chute' : z > 0 ? 'para_fold' : e.landT > 0.35 ? 'para_land' : 'para_walk';
+          spr(ctx, pk, 0, pk === 'para_chute' ? -22 : 0, pk === 'para_chute' ? 92 : pk === 'para_walk' ? 62 : 70);
+        } else {
+          if (z > 4) {
+            // Puffy cream matte-clay parachute + rigging strings
+            ctx.strokeStyle = 'rgba(85,68,46,.7)'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(-16, -24); ctx.lineTo(-4, -2); ctx.moveTo(16, -24); ctx.lineTo(4, -2); ctx.moveTo(0, -26); ctx.lineTo(0, -2); ctx.stroke();
+            ctx.fillStyle = '#f2e6ce'; ctx.beginPath(); ctx.arc(0, -24, 22, Math.PI, 0); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#d95440'; ctx.beginPath(); ctx.arc(0, -24, 22, Math.PI * 1.32, Math.PI * 1.68); ctx.lineTo(0, -24); ctx.closePath(); ctx.fill();
+          }
+          if (sprOk('grunt_0')) spr(ctx, 'grunt_' + (Math.floor(E.t * 6 + e.x) & 3), 0, 0, 58);
         }
-        if (sprOk('grunt_0')) spr(ctx, 'grunt_' + (Math.floor(E.t * 6 + e.x) & 3), 0, 0, 58);
       } else if (e.kind === 'sniper') {
         // Dotted red laser targeting beam before firing!
         if (e.aimT > 0) {
@@ -2397,8 +2421,9 @@
         clayShadow(ctx, 0, hh * .35, hh * .26, hh * .1, false);
         ctx.rotate(Math.sin(stepT * (run ? 16 : 9) + e.x) * 0.06);
         ctx.scale(sq, 2 - sq);
-        spr(ctx, (br ? 'brute_' : 'grunt_') + fr, 0, 0, hh);
-        if (run) { // bright orange clay headband/chevron so runners read distinctly!
+        const rs = run && sprOk('runner_0');
+        spr(ctx, (br ? 'brute_' : rs ? 'runner_' : 'grunt_') + fr, 0, 0, hh);
+        if (run && !rs) { // bright orange clay headband/chevron so runners read distinctly!
           ctx.fillStyle = '#ff9838'; E.roundRect(-9, -hh * .24, 18, 5, 2.5); ctx.fill();
         }
         if (e.burnT > 0 || e.slowT > 0) {
