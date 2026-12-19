@@ -13,7 +13,7 @@
     rate:    { name: 'FIRE RATE', per: 9.5, step: 5,   cap: 40,  fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v) + '%', good: v => v > 0, util: v => v * 1.2 },
     dmg:     { name: 'DAMAGE',    per: 9.5, step: 1,   cap: 40,  fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v / Math.max(1, G.st.dmg) * 100 },
     ally:    { name: 'TEAM',      per: 20,  step: 1,   cap: 3,   fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 45 },
-    pierce:  { name: 'PIERCE',    per: 20,  step: 1,   cap: 2,   fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 30 },
+    pierce:  { name: 'PIERCE',    per: 48,  step: 1,   cap: 2,   fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 30 },
     mult:    { name: 'DAMAGE',    per: 12,  step: 0.1, cap: 1.6, mul: 1, fmt: v => '×' + v.toFixed(1), good: v => v > 1.001, util: v => (v - 1) * 100 },
     armyAdd: { name: 'ARMY',      per: 6.5, step: 10,  cap: 150, fmt: v => (v >= 0 ? '+' : '−') + Math.abs(v), good: v => v > 0, util: v => v * 2 },
     armyMul: { name: 'ARMY',      per: 145, step: 1,   cap: 3,   mul: 1, fmt: v => '×' + v, good: v => v > 1, util: v => (v - 1) * Math.max(30, G.army) * 2 },
@@ -221,11 +221,21 @@
     const right = E.settings.side === 'right';
     return { x: right ? W - 92 : 14, y: H - 110 - E.safeBot, w: 78, h: 78 };
   }
+  // Where the two gates of a row meet: sliding rows sway, GROW rows lean toward the gate you shoot
+  const splitOf = r => W / 2 + (r.slide ? Math.sin(r.ph * 2.1) * 42 * r.slide : 0) + (r.shift || 0);
+  // Strike charge: nothing charges while a strike is still running, and every gain is x0.7 (needs ~1.4x the work)
+  const STRIKE_LOCK = { mortar: 1.5, howitzer: 1.6, mlrs: 2.3, airstrike: 1.5, battleship: 1.8, gunship: 4.8 };
+  function addCharge(v) {
+    const g = G;
+    if (g.strikeLock > 0 || g.supportHeli || g.battleship || (g.airstrikes && g.airstrikes.length)) return;
+    g.charge = Math.min(100, g.charge + v * 0.7 * chargeMul());
+  }
+  const K0 = o => KINDS[o.kind];
   function triggerBarrage() {
     const g = G, h = g.hero;
     if (g.charge < 100 || g.won) return;
     const st = E.strikeObj();
-    g.charge = 0; g.barrageCount++;
+    g.charge = 0; g.barrageCount++; g.strikeLock = STRIKE_LOCK[st.k] || 1.5;
     E.sfx('barrage'); g.shake = 0.34; g.flash = 0.25; g.flashCol = 'rgba(255,214,94,1)';
 
     const targets = [];
@@ -314,10 +324,10 @@
     const hp = Math.round(baseHp);
     const dmg = heavy ? 34 : 24;
     const bonus = heavy ? E.pick([
-      { label: 'VAULT +6 COINS', apply: (x, y) => { dropCoins(x, y, 6); dropGems(x, y, 4); G.charge = Math.min(100, G.charge + 18 * chargeMul()); } },
+      { label: 'VAULT +6 COINS', apply: (x, y) => { dropCoins(x, y, 6); dropGems(x, y, 4); addCharge(18); } },
       { label: 'VAULT +20% DMG', apply: (x, y) => { G.st.dmg = Math.min(capD(), G.st.dmg * 1.2); dropCoins(x, y, 4); } },
       { label: 'VAULT +20% RATE', apply: (x, y) => { G.st.rate = Math.min(capR(), G.st.rate * 1.2); dropCoins(x, y, 4); } },
-    ]) : { label: 'BREACHED!', apply: (x, y) => { dropCoins(x, y, 2); dropGems(x, y, 2); G.charge = Math.min(100, G.charge + 10 * chargeMul()); } };
+    ]) : { label: 'BREACHED!', apply: (x, y) => { dropCoins(x, y, 2); dropGems(x, y, 2); addCharge(10); } };
     return { kind: 'breach', breach: 1, heavy: heavy ? 1 : 0, hp, max: hp, dmg, broken: false, bonus, bump: 0 };
   }
   function spawnRow() {
@@ -333,11 +343,13 @@
       });
       return;
     }
-    let pool = n < 1 ? ['shots', 'rate', 'dmg'] : n < 5 ? ['shots', 'rate', 'dmg', 'ally', 'pierce'] : ['shots', 'rate', 'dmg', 'ally', 'pierce', 'mult'];
+    let pool = n < 1 ? ['shots', 'rate', 'dmg'] : n < 5 ? ['shots', 'rate', 'dmg', 'ally'] : ['shots', 'rate', 'dmg', 'ally', 'mult'];
+    if (n >= 3 && E.rnd() < 0.3) pool.push('pierce'); // pierce gates are rare
     { const open = pool.filter(k => !capOf(k)); if (open.length >= 2) pool.splice(0, pool.length, ...open); }
     const a = E.pick(pool); let b = E.pick(pool); let guard = 0; while (b === a && guard++ < 10) b = E.pick(pool);
     const slide = G.stage >= 1 && !G.rallied && E.rnd() < 0.22 ? (E.rnd() < .5 ? 1 : -1) : 0;
-    const row = { y: -GATE_H, L: gateOpt(a, n), R: gateOpt(b, n), used: false, side: null, n, slide, ph: 0, flex: 0 };
+    const grow = !slide && n >= 2 && !G.rallied && E.rnd() < 0.24; // GROW row: the gate you shoot gets wider
+    const row = { y: -GATE_H, L: gateOpt(a, n), R: gateOpt(b, n), used: false, side: null, n, slide, grow, shift: 0, ph: 0, flex: 0 };
     if (G.army > 0 || G.rallied) {
       const ak = E.rnd() < .45 ? 'armyMul' : 'armyAdd', side = E.rnd() < .5 ? 'L' : 'R';
       row[side] = gateOpt(ak, n);
@@ -948,8 +960,7 @@
       // gates: breach gates absorb real bullet damage until shattered; math gates charge up on hit
       for (const r of g.rows) {
         if (r.used || b.gr === r || b.y > r.y + GATE_H / 2 || b.y < r.y - GATE_H / 2) continue;
-        const sx = r.slide ? Math.sin(r.ph * 2.1) * 42 * r.slide : 0;
-        const splitX = W / 2 + sx;
+        const splitX = splitOf(r);
         const side = b.x < splitX ? 'L' : 'R', o = r[side];
         if (!o) continue;
         if (o.breach) {
@@ -969,7 +980,14 @@
           dead = true; break;
         }
         const dmgBonus = Math.min(0.85, Math.max(0, Math.sqrt(Math.max(1, b.dmg) / 24) - 1));
-        o.hits += 1 + dmgBonus; g.gateHits++; o.bump = Math.max(o.bump, 0.09);
+        o.hits += 1 + dmgBonus; g.gateHits++; o.bump = Math.max(o.bump, 0.09); o.hitT = 0.07;
+        if (!o.sparkT || E.t > o.sparkT) { // impact splash where the round smacks the pane (throttled)
+          o.sparkT = E.t + 0.06; o.hx = b.x; o.hy = r.y - 30 + E.rr(-8, 8); o.ringT = 0.22;
+          E.burst(b.x, r.y - 26, K0(o).good(o.v) ? '#9fd6ff' : '#ffb2a4', 3);
+        }
+        if (r.grow) r.shift = Math.max(-82, Math.min(82, (r.shift || 0) + (side === 'L' ? 2.4 : -2.4)));
+        // The pane soaks up pierce: half of it (rounded up) is lost, but at least 1 always gets through
+        if (b.pierce > 1) b.pierce = Math.max(1, Math.floor(b.pierce / 2));
         const per = Math.max(1, Math.round(o.per / gateMult));
         if (o.hits >= per) {
           o.hits -= per;
@@ -979,7 +997,7 @@
           if (o.v < o.cap) {
             o.v = Math.min(o.cap, nv);
             if (!wasGood && K.good(o.v)) {
-              o.flipped = 0.4; o.bump = 0.28; g.charge = Math.min(100, g.charge + 10 * chargeMul());
+              o.flipped = 0.4; o.bump = 0.28; addCharge(10);
               E.sfx('gateFlip'); E.triggerHitstop(0.022);
               const gx = side === 'L' ? splitX / 2 : (splitX + W) / 2;
               E.burst(gx, r.y, '#5aa4eb', 10);
@@ -1074,7 +1092,7 @@
         g.kills++;
         E.meta.kills[e.kind] = (E.meta.kills[e.kind] || 0) + 1;  // Field Guide tally (saved at run end)
         const big = e.kind === 'brute' || e.kind === 'apc' || e.kind === 'heli' || e.kind === 'medic' || e.kind === 'shield';
-        g.charge = Math.min(100, g.charge + (big ? 11 : 3.5) * chargeMul());
+        addCharge(big ? 11 : 3.5);
         E.burst(e.x, e.y, e.col, big ? 14 : 6);
         if (big) { E.puff(e.x, e.y, 16, '#efe4cc', 4); E.popPiece(e.x, e.y, 'helmet', e.col); }
         else if (E.rnd() < 0.35) E.popPiece(e.x, e.y, 'helmet', e.col);
@@ -1212,14 +1230,15 @@
       if (c.y > H + 60) g.crates.splice(i, 1);
     }
 
+    if (g.strikeLock > 0) g.strikeLock -= dt;
     // gate rows
     for (let i = g.rows.length - 1; i >= 0; i--) {
       const r = g.rows[i]; r.y += SCR * dt; r.ph += dt;
+      if (r.grow && !r.used && r.shift) r.shift *= Math.max(0, 1 - dt * 0.2); // slowly settles back
       if (r.flex > 0) r.flex = Math.max(0, r.flex - dt * 3.5);
-      for (const s of ['L', 'R']) if (r[s]) { if (r[s].bump > 0) r[s].bump -= dt; if (r[s].flipped > 0) r[s].flipped -= dt; }
+      for (const s of ['L', 'R']) if (r[s]) { if (r[s].bump > 0) r[s].bump -= dt; if (r[s].flipped > 0) r[s].flipped -= dt; if (r[s].hitT > 0) r[s].hitT -= dt; if (r[s].ringT > 0) r[s].ringT -= dt; }
       if (!r.used) {
-        const sx = r.slide ? Math.sin(r.ph * 2.1) * 42 * r.slide : 0;
-        const splitX = W / 2 + sx;
+        const splitX = splitOf(r);
         const side = h.x < splitX ? 'L' : 'R';
         const o = r[side];
         const hasOpen = !r.L || !r.R;
@@ -1951,6 +1970,13 @@
         ctx.fillStyle = 'rgba(42,27,12,.38)'; ctx.fillRect(lx + 6, baseY - 12, rx - lx - 12, 7);
         ctx.fillStyle = '#ffe66d'; ctx.fillRect(lx + 6, baseY - 12, (rx - lx - 12) * Math.min(1, o.hits / per), 7);
       }
+      // Hit feedback: the pane flashes and a ripple spreads from where the shot landed
+      if (o.hitT > 0) { archPath(); ctx.closePath(); ctx.fillStyle = 'rgba(255,252,235,' + (0.32 * o.hitT / 0.07).toFixed(3) + ')'; ctx.fill(); }
+      if (o.ringT > 0 && o.hx !== undefined) {
+        const k = 1 - o.ringT / 0.22;
+        ctx.strokeStyle = 'rgba(255,255,245,' + (0.75 * (1 - k)).toFixed(3) + ')'; ctx.lineWidth = 3 - k * 2;
+        ctx.beginPath(); ctx.ellipse(o.hx, o.hy, 6 + k * 22, 4 + k * 14, 0, 0, 7); ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -1977,6 +2003,10 @@
       E.text('MAX', rx - 18, topY - 1, 9.5, '#3d2804', 'center', 900);
     }
 
+    if (r.grow && !r.used) { // GROW row tag
+      E.clayRect(cx - 36, baseY + 6, 72, 16, 7, '#f2e6ce', '#a8946c', null, false);
+      E.text('◀ GROWS ▶', cx, baseY + 14, 9, '#5a4320', 'center', 900);
+    }
     // Bold cream-white sculpted value floating inside the frosted pane
     E.textOutline(K.fmt(o.v), cx + 1.5, baseY - archH * 0.44 + 2.5, 34, pal.txtOut, pal.txtOut);
     E.textOutline(K.fmt(o.v), cx, baseY - archH * 0.44, 34, o.flipped > 0 ? '#fff29c' : '#fffdf5', pal.txtOut);
@@ -2235,8 +2265,7 @@
 
     // 3. Sculpted matte-clay arched math gates (matching docs/cover.jpg, standing side by side)
     for (const r of g.rows) {
-      const sx = r.slide ? Math.sin(r.ph * 2.1) * 42 * r.slide : 0;
-      const splitX = W / 2 + sx;
+      const splitX = splitOf(r);
       drawGate(ctx, r, 'L', splitX); drawGate(ctx, r, 'R', splitX);
     }
 
